@@ -2,8 +2,8 @@ import axios from "axios";
 
 const baseURL = import.meta.env.VITE_API_URL || "http://localhost:8000/api";
 
-// Access token kebal memory re rakhiba (localStorage re nahi), XSS ru surakhya pain.
-// Refresh token httpOnly cookie re achhi, JavaScript tahaku dekhi paribe nahi.
+// The access token is kept only in memory (not localStorage) to protect against XSS.
+// The refresh token lives in an httpOnly cookie that JavaScript cannot read.
 let accessToken = null;
 export const setAccessToken = (token) => {
   accessToken = token;
@@ -16,7 +16,7 @@ api.interceptors.request.use((config) => {
   return config;
 });
 
-// Ek sathi bahut request 401 hele, refresh kebal ekbar hebe
+// If many requests fail with 401 at once, only one refresh call is made
 let refreshPromise = null;
 export function refreshAccess() {
   if (!refreshPromise) {

@@ -18,7 +18,7 @@ export default function Profile() {
     try {
       const { data } = await api.patch("/auth/me/", form);
       setUser(data);
-      setMsg((m) => ({ ...m, profile: "Save hela." }));
+      setMsg((m) => ({ ...m, profile: "Saved." }));
     } catch (error) {
       setErr((x) => ({ ...x, profile: getErrorMessage(error) }));
     }
@@ -31,7 +31,7 @@ export default function Profile() {
     try {
       await api.post("/auth/change-password/", pw);
       setPw({ old_password: "", new_password: "" });
-      setMsg((m) => ({ ...m, password: "Password change hela." }));
+      setMsg((m) => ({ ...m, password: "Password changed successfully." }));
     } catch (error) {
       setErr((x) => ({ ...x, password: getErrorMessage(error) }));
     }
@@ -40,7 +40,7 @@ export default function Profile() {
   return (
     <div className="max-w-2xl mx-auto mt-8 space-y-6 px-4 pb-10">
       <section className="rounded-lg bg-white p-6 shadow">
-        <h1 className="mb-1 text-xl font-bold">Mo Profile</h1>
+        <h1 className="mb-1 text-xl font-bold">My Profile</h1>
         <p className="mb-4 text-sm text-gray-500">
           {user.email} · {user.role}
           {["seller", "delivery"].includes(user.role) && (
@@ -51,7 +51,7 @@ export default function Profile() {
         </p>
         <form onSubmit={saveProfile} className="space-y-4">
           <FormField label="Full name" required value={form.full_name} onChange={(e) => setForm({ ...form, full_name: e.target.value })} />
-          <FormField label="Mobile" maxLength={10} required value={form.phone} onChange={(e) => setForm({ ...form, phone: e.target.value })} />
+          <FormField label="Mobile number" maxLength={10} required value={form.phone} onChange={(e) => setForm({ ...form, phone: e.target.value })} />
           {err.profile && <p className="rounded bg-red-50 px-3 py-2 text-sm text-red-700">{err.profile}</p>}
           {msg.profile && <p className="text-sm text-green-700">{msg.profile}</p>}
           <button className="rounded bg-brand px-5 py-2 font-semibold text-white">Save</button>
@@ -59,13 +59,13 @@ export default function Profile() {
       </section>
 
       <section className="rounded-lg bg-white p-6 shadow">
-        <h2 className="mb-4 text-lg font-bold">Password change</h2>
+        <h2 className="mb-4 text-lg font-bold">Change password</h2>
         <form onSubmit={changePassword} className="space-y-4">
-          <FormField label="Purani password" type="password" autoComplete="current-password" required value={pw.old_password} onChange={(e) => setPw({ ...pw, old_password: e.target.value })} />
-          <FormField label="Nua password" type="password" autoComplete="new-password" required value={pw.new_password} onChange={(e) => setPw({ ...pw, new_password: e.target.value })} />
+          <FormField label="Current password" type="password" autoComplete="current-password" required value={pw.old_password} onChange={(e) => setPw({ ...pw, old_password: e.target.value })} />
+          <FormField label="New password" type="password" autoComplete="new-password" required value={pw.new_password} onChange={(e) => setPw({ ...pw, new_password: e.target.value })} />
           {err.password && <p className="rounded bg-red-50 px-3 py-2 text-sm text-red-700">{err.password}</p>}
           {msg.password && <p className="text-sm text-green-700">{msg.password}</p>}
-          <button className="rounded bg-brand px-5 py-2 font-semibold text-white">Change</button>
+          <button className="rounded bg-brand px-5 py-2 font-semibold text-white">Change password</button>
         </form>
       </section>
     </div>

@@ -28,7 +28,7 @@ def payload(**over):
 
 class AuthTests(APITestCase):
     def setUp(self):
-        cache.clear()  # throttle count reset
+        cache.clear()  # reset throttle counters
 
     def login(self, email="ravi@example.com", password=STRONG):
         return self.client.post(LOGIN, {"email": email, "password": password}, format="json")
@@ -37,9 +37,9 @@ class AuthTests(APITestCase):
     def test_customer_register_is_auto_approved(self):
         r = self.client.post(REGISTER, payload(), format="json")
         self.assertEqual(r.status_code, 201)
-        user = User.objects.get(email="ravi@example.com")  # lowercase save hela
+        user = User.objects.get(email="ravi@example.com")  # saved in lowercase
         self.assertTrue(user.is_approved)
-        self.assertNotEqual(user.password, STRONG)  # hash hela
+        self.assertNotEqual(user.password, STRONG)  # stored hashed
 
     def test_seller_and_delivery_need_approval(self):
         for i, role in enumerate(["seller", "delivery"]):
@@ -79,7 +79,7 @@ class AuthTests(APITestCase):
         r = self.login(email="RAVI@example.com")
         self.assertEqual(r.status_code, 200)
         self.assertIn("access", r.data)
-        self.assertNotIn("refresh", r.data)  # body re refresh nahi
+        self.assertNotIn("refresh", r.data)  # refresh token is not in the body
         self.assertEqual(r.data["user"]["role"], Role.CUSTOMER)
         cookie = r.cookies["shopkart_refresh"]
         self.assertTrue(cookie["httponly"])
@@ -102,7 +102,7 @@ class AuthTests(APITestCase):
         self.assertIn("access", r.data)
         new_cookie = r.cookies["shopkart_refresh"].value
         self.assertNotEqual(old_cookie, new_cookie)
-        # purani token pheri chalibe nahi
+        # the old token must not work again
         self.client.cookies["shopkart_refresh"] = old_cookie
         self.assertEqual(self.client.post(REFRESH).status_code, 401)
 

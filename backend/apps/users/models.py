@@ -13,12 +13,12 @@ class Role(models.TextChoices):
     ADMIN = "admin", "Admin"
 
 
-# Roles je nije register kari paribe. Staff ebam Admin kebal Admin baneibe.
+# Roles that can sign up on their own. Staff and Admin accounts are created by an Admin only.
 SELF_REGISTER_ROLES = (Role.CUSTOMER, Role.SELLER, Role.DELIVERY)
 
 phone_validator = RegexValidator(
     regex=r"^[6-9]\d{9}$",
-    message="10 digit ra valid Indian mobile number dia.",
+    message="Enter a valid 10-digit Indian mobile number.",
 )
 
 
@@ -27,10 +27,10 @@ class UserManager(BaseUserManager):
 
     def _create_user(self, email, password, **extra):
         if not email:
-            raise ValueError("Email darkar.")
+            raise ValueError("Email is required.")
         email = self.normalize_email(email).lower()
         user = self.model(email=email, **extra)
-        user.set_password(password)  # password hash hoi save hue
+        user.set_password(password)  # the password is hashed before saving
         user.save(using=self._db)
         return user
 
@@ -38,7 +38,8 @@ class UserManager(BaseUserManager):
         extra.setdefault("is_staff", False)
         extra.setdefault("is_superuser", False)
         extra.setdefault("role", Role.CUSTOMER)
-        # Customer auto approved. Seller ebam Delivery ku Staff/Admin approve karibe.
+        # Customers are approved automatically. Sellers and delivery partners
+        # must be approved by Staff or Admin.
         extra.setdefault("is_approved", extra["role"] == Role.CUSTOMER)
         return self._create_user(email, password, **extra)
 
@@ -57,10 +58,10 @@ class User(AbstractBaseUser, PermissionsMixin):
     role = models.CharField(max_length=20, choices=Role.choices, default=Role.CUSTOMER, db_index=True)
     is_approved = models.BooleanField(
         default=False,
-        help_text="Seller ebam Delivery Partner ku approve na kale sehi kama kari paribe nahi.",
+        help_text="Sellers and delivery partners cannot work until they are approved.",
     )
     is_active = models.BooleanField(default=True)
-    # is_staff = Django admin panel re dukiba adhikar. Website ra "staff role" alag.
+    # is_staff = access to the Django admin panel. This is separate from the website "staff" role.
     is_staff = models.BooleanField(default=False)
     date_joined = models.DateTimeField(default=timezone.now)
 

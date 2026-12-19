@@ -1,7 +1,7 @@
 """
-Role based permissions. Pratyek API re ehi class use kariba.
+Role based permissions. Use these classes on every API.
 
-Udaharan:
+Example:
     class SellerProductView(...):
         permission_classes = [IsSeller]
 """
@@ -40,7 +40,7 @@ class IsDeliveryPartner(RolePermission):
 
 
 class IsStaffRole(RolePermission):
-    """Staff ebam Admin duiku dei."""
+    """Allows both Staff and Admin."""
     roles = (Role.STAFF, Role.ADMIN)
 
 

@@ -2,9 +2,9 @@ import { Navigate, useLocation } from "react-router-dom";
 import { useAuth } from "../context/AuthContext";
 
 /**
- * <ProtectedRoute>                       -> login thile hela
- * <ProtectedRoute roles={["seller"]}>    -> kebal seller
- * Dhyan dia: frontend check kebal UI pain. Asali surakhya backend permission re.
+ * <ProtectedRoute>                       -> any logged in user
+ * <ProtectedRoute roles={["seller"]}>    -> sellers only
+ * Note: this check is only for the UI. The real security is the backend permission classes.
  */
 export default function ProtectedRoute({ roles, children }) {
   const { user, loading } = useAuth();

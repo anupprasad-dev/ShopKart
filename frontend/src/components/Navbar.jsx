@@ -1,3 +1,4 @@
+import { useState } from "react";
 import { Link, useNavigate } from "react-router-dom";
 import { useAuth } from "../context/AuthContext";
 
@@ -12,38 +13,58 @@ const ROLE_LABEL = {
 export default function Navbar() {
   const { user, logout } = useAuth();
   const navigate = useNavigate();
+  const [query, setQuery] = useState("");
 
   const onLogout = async () => {
     await logout();
     navigate("/login");
   };
 
+  const onSearch = (e) => {
+    e.preventDefault();
+    const q = query.trim();
+    navigate(q ? `/?search=${encodeURIComponent(q)}` : "/");
+  };
+
   return (
     <header className="bg-brand text-white">
-      <nav className="max-w-6xl mx-auto flex items-center justify-between px-4 h-14">
+      <nav className="mx-auto flex max-w-6xl flex-wrap items-center gap-x-6 gap-y-2 px-4 py-2">
         <Link to="/" className="text-xl font-bold italic">
           Shop<span className="text-yellow-300">Kart</span>
         </Link>
-        <div className="flex items-center gap-4 text-sm">
+
+        <form onSubmit={onSearch} className="order-last flex w-full flex-1 sm:order-none sm:w-auto">
+          <input
+            value={query}
+            onChange={(e) => setQuery(e.target.value)}
+            placeholder="Search for products, brands and more"
+            className="w-full rounded-l bg-white px-3 py-1.5 text-sm text-gray-900 outline-none"
+          />
+          <button className="rounded-r bg-accent px-4 text-sm font-semibold">Search</button>
+        </form>
+
+        <div className="ml-auto flex items-center gap-4 text-sm">
+          {user?.role === "seller" && (
+            <Link to="/seller/products" className="hover:underline">My Products</Link>
+          )}
+          {(user?.role === "staff" || user?.role === "admin") && (
+            <Link to="/admin" className="rounded bg-white/20 px-3 py-1 font-medium hover:bg-white/30">Admin Panel</Link>
+          )}
           {user ? (
             <>
               <span className="hidden sm:inline">
                 {user.full_name}{" "}
-                <span className="ml-1 rounded bg-white/20 px-2 py-0.5 text-xs">
-                  {ROLE_LABEL[user.role]}
-                </span>
+                <span className="ml-1 rounded bg-white/20 px-2 py-0.5 text-xs">{ROLE_LABEL[user.role]}</span>
               </span>
               <Link to="/profile" className="hover:underline">Profile</Link>
-              <button onClick={onLogout} className="rounded bg-white text-brand px-3 py-1 font-medium">
+              <button onClick={onLogout} className="rounded bg-white px-3 py-1 font-medium text-brand">
                 Logout
               </button>
             </>
           ) : (
             <>
               <Link to="/login" className="hover:underline">Login</Link>
-              <Link to="/register" className="rounded bg-white text-brand px-3 py-1 font-medium">
-                Sign up
-              </Link>
+              <Link to="/register" className="rounded bg-white px-3 py-1 font-medium text-brand">Sign up</Link>
             </>
           )}
         </div>

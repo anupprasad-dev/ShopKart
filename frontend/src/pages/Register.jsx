@@ -5,8 +5,8 @@ import { useAuth } from "../context/AuthContext";
 import { getErrorMessage } from "../utils/errors";
 
 const ROLES = [
-  { value: "customer", label: "Customer (kinibaku)" },
-  { value: "seller", label: "Seller (becibaku)" },
+  { value: "customer", label: "Customer (I want to buy)" },
+  { value: "seller", label: "Seller (I want to sell)" },
   { value: "delivery", label: "Delivery Partner" },
 ];
 
@@ -50,10 +50,10 @@ export default function Register() {
   if (done) {
     return (
       <div className="max-w-md mx-auto mt-12 rounded-lg bg-white p-8 shadow text-center">
-        <h1 className="mb-3 text-2xl font-bold">Account baneigala</h1>
+        <h1 className="mb-3 text-2xl font-bold">Your account has been created</h1>
         <p className="text-gray-600">
-          Tumara {done === "seller" ? "Seller" : "Delivery Partner"} account ku ShopKart team approve karibe.
-          Approve hele tume kama arambha kari paribu. Ebe login kari paribu.
+          Your {done === "seller" ? "Seller" : "Delivery Partner"} account will be reviewed by the
+          ShopKart team. You can start working once it is approved. You can log in now.
         </p>
         <Link to="/login" className="mt-5 inline-block rounded bg-accent px-5 py-2 font-semibold text-white">
           Login
@@ -64,10 +64,10 @@ export default function Register() {
 
   return (
     <div className="max-w-md mx-auto mt-10 rounded-lg bg-white p-8 shadow">
-      <h1 className="mb-6 text-2xl font-bold">Account baneia</h1>
+      <h1 className="mb-6 text-2xl font-bold">Create an account</h1>
       <form onSubmit={onSubmit} className="space-y-4">
         <label className="block text-sm">
-          <span className="mb-1 block font-medium text-gray-700">Tume kie?</span>
+          <span className="mb-1 block font-medium text-gray-700">I am a</span>
           <select
             value={form.role}
             onChange={set("role")}
@@ -81,7 +81,7 @@ export default function Register() {
         <FormField label="Full name" required value={form.full_name} onChange={set("full_name")} />
         <FormField label="Email" type="email" autoComplete="email" required value={form.email} onChange={set("email")} />
         <FormField
-          label="Mobile (10 digit)"
+          label="Mobile number (10 digits)"
           type="tel"
           inputMode="numeric"
           maxLength={10}
@@ -90,7 +90,7 @@ export default function Register() {
           onChange={set("phone")}
         />
         <FormField
-          label="Password (min 8)"
+          label="Password (minimum 8 characters)"
           type="password"
           autoComplete="new-password"
           required
@@ -98,7 +98,7 @@ export default function Register() {
           onChange={set("password")}
         />
         <FormField
-          label="Password pheri likha"
+          label="Confirm password"
           type="password"
           autoComplete="new-password"
           required
@@ -114,7 +114,7 @@ export default function Register() {
         </button>
       </form>
       <p className="mt-4 text-sm text-gray-600">
-        Aga ru account achhi? <Link to="/login" className="text-brand font-medium">Login</Link>
+        Already have an account? <Link to="/login" className="text-brand font-medium">Login</Link>
       </p>
     </div>
   );

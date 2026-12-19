@@ -1,33 +1,58 @@
 import { Route, Routes } from "react-router-dom";
-import Navbar from "./components/Navbar.jsx";
+import AdminLayout from "./components/admin/AdminLayout.jsx";
 import ProtectedRoute from "./components/ProtectedRoute.jsx";
+import StoreLayout from "./components/StoreLayout.jsx";
 import Home from "./pages/Home.jsx";
 import Login from "./pages/Login.jsx";
+import ProductDetail from "./pages/ProductDetail.jsx";
 import Profile from "./pages/Profile.jsx";
 import Register from "./pages/Register.jsx";
 import Unauthorized from "./pages/Unauthorized.jsx";
+import Categories from "./pages/admin/Categories.jsx";
+import Dashboard from "./pages/admin/Dashboard.jsx";
+import ProductReview from "./pages/admin/ProductReview.jsx";
+import Users from "./pages/admin/Users.jsx";
+import ProductForm from "./pages/seller/ProductForm.jsx";
+import SellerProducts from "./pages/seller/SellerProducts.jsx";
+
+const seller = (element) => <ProtectedRoute roles={["seller"]}>{element}</ProtectedRoute>;
 
 export default function App() {
   return (
-    <>
-      <Navbar />
-      <main>
-        <Routes>
-          <Route path="/" element={<Home />} />
-          <Route path="/login" element={<Login />} />
-          <Route path="/register" element={<Register />} />
-          <Route path="/unauthorized" element={<Unauthorized />} />
-          <Route
-            path="/profile"
-            element={
-              <ProtectedRoute>
-                <Profile />
-              </ProtectedRoute>
-            }
-          />
-          {/* Aguchi steps re: /seller (roles=["seller"]), /delivery, /staff, /admin ethi jibe */}
-        </Routes>
-      </main>
-    </>
+    <Routes>
+      {/* Store (top navbar layout) */}
+      <Route element={<StoreLayout />}>
+        <Route path="/" element={<Home />} />
+        <Route path="/products/:slug" element={<ProductDetail />} />
+        <Route path="/login" element={<Login />} />
+        <Route path="/register" element={<Register />} />
+        <Route path="/unauthorized" element={<Unauthorized />} />
+
+        {/* Any logged in user */}
+        <Route path="/profile" element={<ProtectedRoute><Profile /></ProtectedRoute>} />
+
+        {/* Seller */}
+        <Route path="/seller/products" element={seller(<SellerProducts />)} />
+        <Route path="/seller/products/new" element={seller(<ProductForm />)} />
+        <Route path="/seller/products/:id/edit" element={seller(<ProductForm />)} />
+
+        {/* Coming in the next steps: cart, checkout, orders, delivery */}
+      </Route>
+
+      {/* Admin Panel (separate sidebar layout). Staff and Admin only. */}
+      <Route
+        path="/admin"
+        element={
+          <ProtectedRoute roles={["staff", "admin"]}>
+            <AdminLayout />
+          </ProtectedRoute>
+        }
+      >
+        <Route index element={<Dashboard />} />
+        <Route path="users" element={<Users />} />
+        <Route path="products" element={<ProductReview />} />
+        <Route path="categories" element={<Categories />} />
+      </Route>
+    </Routes>
   );
 }

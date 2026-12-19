@@ -7,7 +7,7 @@ export function AuthProvider({ children }) {
   const [user, setUser] = useState(null);
   const [loading, setLoading] = useState(true);
 
-  // Page reload hele cookie ru session pheri anibaku
+  // On page reload, restore the session from the refresh cookie
   useEffect(() => {
     let active = true;
     (async () => {
@@ -16,7 +16,7 @@ export function AuthProvider({ children }) {
         const { data } = await api.get("/auth/me/");
         if (active) setUser(data);
       } catch {
-        /* login nahi, thik achhi */
+        /* not logged in, that is fine */
       } finally {
         if (active) setLoading(false);
       }
@@ -43,7 +43,7 @@ export function AuthProvider({ children }) {
     try {
       await api.post("/auth/logout/");
     } catch {
-      /* cookie clear hela */
+      /* the cookie is cleared anyway */
     }
     setAccessToken(null);
     setUser(null);

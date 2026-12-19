@@ -1,18 +1,20 @@
 import { useState } from "react";
-import { Link, Navigate, useLocation, useNavigate } from "react-router-dom";
+import { Link, Navigate, useLocation } from "react-router-dom";
 import FormField from "../components/FormField";
 import { useAuth } from "../context/AuthContext";
 import { getErrorMessage } from "../utils/errors";
+import { homeFor } from "../utils/roles";
 
 export default function Login() {
   const { user, login } = useAuth();
-  const navigate = useNavigate();
   const location = useLocation();
   const [form, setForm] = useState({ email: "", password: "" });
   const [error, setError] = useState("");
   const [busy, setBusy] = useState(false);
 
-  if (user) return <Navigate to="/" replace />;
+  // Once logged in, go back to the page the user wanted, or to their own home
+  // (Admin/Staff -> /admin, Seller -> /seller/products, everyone else -> /)
+  if (user) return <Navigate to={location.state?.from?.pathname || homeFor(user)} replace />;
 
   const onSubmit = async (e) => {
     e.preventDefault();
@@ -20,7 +22,6 @@ export default function Login() {
     setBusy(true);
     try {
       await login(form.email, form.password);
-      navigate(location.state?.from?.pathname || "/", { replace: true });
     } catch (err) {
       setError(getErrorMessage(err));
     } finally {
@@ -57,7 +58,7 @@ export default function Login() {
         </button>
       </form>
       <p className="mt-4 text-sm text-gray-600">
-        Naya? <Link to="/register" className="text-brand font-medium">Account baneia</Link>
+        New to ShopKart? <Link to="/register" className="text-brand font-medium">Create an account</Link>
       </p>
     </div>
   );

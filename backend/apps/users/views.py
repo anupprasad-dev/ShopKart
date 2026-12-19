@@ -20,17 +20,17 @@ from .serializers import (
 )
 
 REFRESH_COOKIE = "shopkart_refresh"
-REFRESH_COOKIE_PATH = "/api/auth/"  # kebal auth API ku cookie jibe
+REFRESH_COOKIE_PATH = "/api/auth/"  # the cookie is only sent to the auth APIs
 
 
 class AuthRateThrottle(AnonRateThrottle):
-    """Login/Register re brute force rokiba pain kadakada limit."""
+    """Strict limit on login/register to stop brute force attacks."""
 
     scope = "auth"
 
 
 def set_refresh_cookie(response, refresh_token):
-    # httpOnly: JavaScript (XSS) cookie padhi paribe nahi
+    # httpOnly: JavaScript (and therefore XSS) cannot read this cookie
     response.set_cookie(
         REFRESH_COOKIE,
         str(refresh_token),
@@ -49,7 +49,7 @@ def clear_refresh_cookie(response):
 @api_view(["GET"])
 @permission_classes([AllowAny])
 def health(request):
-    """Frontend ru backend ebam database connection check karibaku."""
+    """Used to check the backend and database connection."""
     try:
         with connection.cursor() as cursor:
             cursor.execute("SELECT 1")
@@ -79,13 +79,13 @@ class LoginView(TokenObtainPairView):
     def post(self, request, *args, **kwargs):
         response = super().post(request, *args, **kwargs)
         if response.status_code == status.HTTP_200_OK:
-            # refresh token body re nahi, httpOnly cookie re jibe
+            # The refresh token goes into an httpOnly cookie, not the response body
             set_refresh_cookie(response, response.data.pop("refresh"))
         return response
 
 
 class RefreshView(APIView):
-    """Cookie ru refresh token nei naya access token deba."""
+    """Issues a new access token from the refresh token cookie."""
 
     permission_classes = [AllowAny]
     authentication_classes = []
@@ -93,17 +93,19 @@ class RefreshView(APIView):
     def post(self, request):
         token = request.COOKIES.get(REFRESH_COOKIE)
         if not token:
-            return Response({"detail": "Login darkar."}, status=status.HTTP_401_UNAUTHORIZED)
+            return Response({"detail": "Login required."}, status=status.HTTP_401_UNAUTHORIZED)
         serializer = TokenRefreshSerializer(data={"refresh": token})
         try:
             serializer.is_valid(raise_exception=True)
         except TokenError:
-            response = Response({"detail": "Session sesa hela. Pheri login kara."}, status=401)
+            response = Response(
+                {"detail": "Your session has expired. Please log in again."}, status=401
+            )
             clear_refresh_cookie(response)
             return response
         data = serializer.validated_data
         response = Response({"access": data["access"]})
-        if "refresh" in data:  # rotation: purani blacklist, naya cookie re
+        if "refresh" in data:  # rotation: the old token is blacklisted, a new cookie is set
             set_refresh_cookie(response, data["refresh"])
         return response
 
@@ -125,7 +127,7 @@ class LogoutView(APIView):
 
 
 class MeView(RetrieveUpdateAPIView):
-    """Nija profile dekhiba ebam full_name/phone change kariba."""
+    """View your own profile and change full_name / phone."""
 
     serializer_class = UserSerializer
     permission_classes = [IsAuthenticated]
@@ -143,4 +145,4 @@ class ChangePasswordView(APIView):
         serializer.is_valid(raise_exception=True)
         request.user.set_password(serializer.validated_data["new_password"])
         request.user.save(update_fields=["password"])
-        return Response({"detail": "Password change hela."})
+        return Response({"detail": "Password changed successfully."})

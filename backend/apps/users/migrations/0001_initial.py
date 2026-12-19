@@ -51,7 +51,7 @@ class Migration(migrations.Migration):
                         max_length=10,
                         validators=[
                             django.core.validators.RegexValidator(
-                                message="10 digit ra valid Indian mobile number dia.",
+                                message="Enter a valid 10-digit Indian mobile number.",
                                 regex="^[6-9]\\d{9}$",
                             )
                         ],
@@ -76,7 +76,7 @@ class Migration(migrations.Migration):
                     "is_approved",
                     models.BooleanField(
                         default=False,
-                        help_text="Seller ebam Delivery Partner ku approve na kale sehi kama kari paribe nahi.",
+                        help_text="Sellers and delivery partners cannot work until they are approved.",
                     ),
                 ),
                 ("is_active", models.BooleanField(default=True)),

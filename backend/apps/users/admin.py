@@ -29,10 +29,10 @@ class UserAdmin(BaseUserAdmin):
         ),
     )
 
-    @admin.action(description="Selected user ku approve kara")
+    @admin.action(description="Approve selected users")
     def approve_users(self, request, queryset):
         queryset.update(is_approved=True)
 
-    @admin.action(description="Selected user ku block kara")
+    @admin.action(description="Block selected users")
     def block_users(self, request, queryset):
         queryset.exclude(pk=request.user.pk).update(is_active=False)
