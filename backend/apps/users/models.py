@@ -75,3 +75,39 @@ class User(AbstractBaseUser, PermissionsMixin):
 
     def __str__(self):
         return f"{self.email} ({self.role})"
+
+
+class Address(models.Model):
+    """A delivery address saved by a customer."""
+
+    class Type(models.TextChoices):
+        HOME = "home", "Home"
+        WORK = "work", "Work"
+        OTHER = "other", "Other"
+
+    user = models.ForeignKey(User, on_delete=models.CASCADE, related_name="addresses")
+    full_name = models.CharField(max_length=100)
+    phone = models.CharField(max_length=10, validators=[phone_validator])
+    line1 = models.CharField(max_length=200)
+    line2 = models.CharField(max_length=200, blank=True)
+    landmark = models.CharField(max_length=100, blank=True)
+    city = models.CharField(max_length=80)
+    state = models.CharField(max_length=60)
+    pincode = models.CharField(max_length=6)
+    address_type = models.CharField(max_length=10, choices=Type.choices, default=Type.HOME)
+    is_default = models.BooleanField(default=False)
+    created_at = models.DateTimeField(auto_now_add=True)
+    updated_at = models.DateTimeField(auto_now=True)
+
+    class Meta:
+        ordering = ["-is_default", "-updated_at", "-id"]
+        verbose_name_plural = "addresses"
+        constraints = [
+            # A user can have at most one default address (enforced by the database)
+            models.UniqueConstraint(
+                fields=["user"], condition=models.Q(is_default=True), name="one_default_address_per_user"
+            ),
+        ]
+
+    def __str__(self):
+        return f"{self.full_name}, {self.city} {self.pincode}"

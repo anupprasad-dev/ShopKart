@@ -1,4 +1,5 @@
 import { useState } from "react";
+import { Link } from "react-router-dom";
 import api from "../api/client";
 import FormField from "../components/FormField";
 import { useAuth } from "../context/AuthContext";
@@ -49,6 +50,11 @@ export default function Profile() {
             </span>
           )}
         </p>
+        {user.role === "customer" && (
+          <p className="mb-4 text-sm">
+            <Link to="/account/addresses" className="font-medium text-brand">Manage my delivery addresses</Link>
+          </p>
+        )}
         <form onSubmit={saveProfile} className="space-y-4">
           <FormField label="Full name" required value={form.full_name} onChange={(e) => setForm({ ...form, full_name: e.target.value })} />
           <FormField label="Mobile number" maxLength={10} required value={form.phone} onChange={(e) => setForm({ ...form, phone: e.target.value })} />

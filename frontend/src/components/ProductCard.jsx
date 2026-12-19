@@ -1,5 +1,6 @@
 import { Link } from "react-router-dom";
 import { formatPrice } from "../utils/format";
+import WishlistButton from "./WishlistButton";
 
 export default function ProductCard({ product }) {
   return (
@@ -7,7 +8,8 @@ export default function ProductCard({ product }) {
       to={`/products/${product.slug}`}
       className="group block overflow-hidden rounded-lg bg-white shadow-sm transition hover:shadow-md"
     >
-      <div className="aspect-square bg-gray-100">
+      <div className="relative aspect-square bg-gray-100">
+        <WishlistButton productId={product.id} className="absolute right-2 top-2" />
         {product.image ? (
           <img
             src={product.image}

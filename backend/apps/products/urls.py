@@ -1,8 +1,12 @@
 from django.urls import path
 
-from . import views
+from . import views, wishlist_views
 
 urlpatterns = [
+    # Wishlist (customers)
+    path("wishlist/", wishlist_views.WishlistView.as_view(), name="wishlist"),
+    path("wishlist/ids/", wishlist_views.WishlistIdsView.as_view(), name="wishlist-ids"),
+    path("wishlist/<int:product_id>/", wishlist_views.WishlistRemoveView.as_view(), name="wishlist-remove"),
     # Public
     path("categories/", views.CategoryListView.as_view(), name="category-list"),
     path("products/", views.ProductListView.as_view(), name="product-list"),

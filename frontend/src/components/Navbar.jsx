@@ -1,6 +1,7 @@
 import { useState } from "react";
 import { Link, useNavigate } from "react-router-dom";
 import { useAuth } from "../context/AuthContext";
+import { useShop } from "../context/ShopContext";
 
 const ROLE_LABEL = {
   customer: "Customer",
@@ -12,6 +13,7 @@ const ROLE_LABEL = {
 
 export default function Navbar() {
   const { user, logout } = useAuth();
+  const { cartCount } = useShop();
   const navigate = useNavigate();
   const [query, setQuery] = useState("");
 
@@ -48,6 +50,17 @@ export default function Navbar() {
             <>
               <Link to="/seller/products" className="hover:underline">My Products</Link>
               <Link to="/seller/store" className="hover:underline">My Store</Link>
+            </>
+          )}
+          {user?.role === "customer" && (
+            <>
+              <Link to="/wishlist" className="hover:underline">Wishlist</Link>
+              <Link to="/cart" className="relative rounded bg-white/20 px-3 py-1 font-medium hover:bg-white/30">
+                Cart
+                {cartCount > 0 && (
+                  <span className="ml-1.5 rounded-full bg-accent px-1.5 text-xs font-bold">{cartCount}</span>
+                )}
+              </Link>
             </>
           )}
           {(user?.role === "staff" || user?.role === "admin") && (

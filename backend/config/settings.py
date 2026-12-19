@@ -129,6 +129,12 @@ STORAGES = {
 MAX_PRODUCT_IMAGES = 6
 MAX_IMAGE_SIZE_MB = 5
 
+# Shopping limits (they stop abuse and keep pages fast)
+MAX_CART_QUANTITY = 10   # of one product
+MAX_CART_ITEMS = 30      # different products in the cart
+MAX_WISHLIST_ITEMS = 200
+MAX_ADDRESSES = 10
+
 DEFAULT_AUTO_FIELD = "django.db.models.BigAutoField"
 
 AUTH_USER_MODEL = "users.User"

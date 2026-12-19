@@ -1,6 +1,9 @@
 import { useEffect, useState } from "react";
 import { Link, useParams } from "react-router-dom";
 import api from "../api/client";
+import WishlistButton from "../components/WishlistButton";
+import { useShop } from "../context/ShopContext";
+import { getErrorMessage } from "../utils/errors";
 import { formatPrice } from "../utils/format";
 
 export default function ProductDetail() {
@@ -8,11 +11,30 @@ export default function ProductDetail() {
   const [product, setProduct] = useState(null);
   const [selected, setSelected] = useState(0);
   const [notFound, setNotFound] = useState(false);
+  const { canShop, addToCart } = useShop();
+  const [qty, setQty] = useState(1);
+  const [busy, setBusy] = useState(false);
+  const [message, setMessage] = useState({ type: "", text: "" });
+
+  const onAdd = async () => {
+    setBusy(true);
+    setMessage({ type: "", text: "" });
+    try {
+      const result = await addToCart(product.id, qty);
+      if (result) setMessage({ type: "ok", text: "Added to your cart." });
+    } catch (err) {
+      setMessage({ type: "error", text: getErrorMessage(err) });
+    } finally {
+      setBusy(false);
+    }
+  };
 
   useEffect(() => {
     let active = true;
     setProduct(null);
     setSelected(0);
+    setQty(1);
+    setMessage({ type: "", text: "" });
     setNotFound(false);
     api
       .get(`/products/${slug}/`)
@@ -95,6 +117,42 @@ export default function ProductDetail() {
               : "In stock"}
           </p>
           <p className="mt-2 text-sm text-gray-600">Cash on Delivery available</p>
+
+          {canShop && product.in_stock && (
+            <div className="mt-5 flex flex-wrap items-center gap-3">
+              <label className="text-sm">
+                Qty{" "}
+                <select
+                  value={qty}
+                  onChange={(e) => setQty(Number(e.target.value))}
+                  className="ml-1 rounded border bg-white px-2 py-2"
+                >
+                  {Array.from({ length: Math.min(product.stock, 10) }, (_, i) => i + 1).map((n) => (
+                    <option key={n} value={n}>{n}</option>
+                  ))}
+                </select>
+              </label>
+              <button
+                onClick={onAdd}
+                disabled={busy}
+                className="rounded bg-accent px-8 py-2.5 font-semibold text-white disabled:opacity-60"
+              >
+                {busy ? "Adding..." : "Add to cart"}
+              </button>
+              <WishlistButton productId={product.id} className="border" />
+            </div>
+          )}
+          {canShop && !product.in_stock && (
+            <div className="mt-5">
+              <WishlistButton productId={product.id} className="border" />
+            </div>
+          )}
+          {message.text && (
+            <p className={`mt-3 text-sm ${message.type === "ok" ? "text-green-700" : "text-red-600"}`}>
+              {message.text}{" "}
+              {message.type === "ok" && <Link to="/cart" className="font-semibold underline">View cart</Link>}
+            </p>
+          )}
 
           <h2 className="mt-6 font-semibold">Description</h2>
           <p className="mt-1 whitespace-pre-line text-sm text-gray-700">{product.description}</p>

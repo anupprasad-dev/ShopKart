@@ -2,12 +2,15 @@ import { Route, Routes } from "react-router-dom";
 import AdminLayout from "./components/admin/AdminLayout.jsx";
 import ProtectedRoute from "./components/ProtectedRoute.jsx";
 import StoreLayout from "./components/StoreLayout.jsx";
+import Addresses from "./pages/Addresses.jsx";
+import Cart from "./pages/Cart.jsx";
 import Home from "./pages/Home.jsx";
 import Login from "./pages/Login.jsx";
 import ProductDetail from "./pages/ProductDetail.jsx";
 import Profile from "./pages/Profile.jsx";
 import Register from "./pages/Register.jsx";
 import Unauthorized from "./pages/Unauthorized.jsx";
+import Wishlist from "./pages/Wishlist.jsx";
 import Categories from "./pages/admin/Categories.jsx";
 import Dashboard from "./pages/admin/Dashboard.jsx";
 import ProductReview from "./pages/admin/ProductReview.jsx";
@@ -17,6 +20,7 @@ import SellerProducts from "./pages/seller/SellerProducts.jsx";
 import StoreProfile from "./pages/seller/StoreProfile.jsx";
 import StorePage from "./pages/StorePage.jsx";
 
+const customer = (element) => <ProtectedRoute roles={["customer"]}>{element}</ProtectedRoute>;
 const seller = (element) => <ProtectedRoute roles={["seller"]}>{element}</ProtectedRoute>;
 
 export default function App() {
@@ -34,13 +38,18 @@ export default function App() {
         {/* Any logged in user */}
         <Route path="/profile" element={<ProtectedRoute><Profile /></ProtectedRoute>} />
 
+        {/* Customer */}
+        <Route path="/cart" element={customer(<Cart />)} />
+        <Route path="/wishlist" element={customer(<Wishlist />)} />
+        <Route path="/account/addresses" element={customer(<Addresses />)} />
+
         {/* Seller */}
         <Route path="/seller/store" element={seller(<StoreProfile />)} />
         <Route path="/seller/products" element={seller(<SellerProducts />)} />
         <Route path="/seller/products/new" element={seller(<ProductForm />)} />
         <Route path="/seller/products/:id/edit" element={seller(<ProductForm />)} />
 
-        {/* Coming in the next steps: cart, checkout, orders, delivery */}
+        {/* Coming in the next steps: checkout, orders, delivery */}
       </Route>
 
       {/* Admin Panel (separate sidebar layout). Staff and Admin only. */}

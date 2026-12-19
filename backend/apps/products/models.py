@@ -110,6 +110,16 @@ class Product(models.Model):
         super().save(*args, **kwargs)
 
     @property
+    def is_public(self):
+        """Same rule as Product.objects.public(), for a product already loaded in memory."""
+        return (
+            self.status == self.Status.APPROVED
+            and self.is_active
+            and self.seller.is_active
+            and self.seller.is_approved
+        )
+
+    @property
     def in_stock(self):
         return self.stock > 0
 
@@ -146,3 +156,18 @@ def delete_image_file(sender, instance, **kwargs):
             instance.image.delete(save=False)
     except Exception:  # never block a database delete because of storage problems
         logger.exception("Could not delete image file %s", instance.image.name)
+
+
+class WishlistItem(models.Model):
+    user = models.ForeignKey(settings.AUTH_USER_MODEL, on_delete=models.CASCADE, related_name="wishlist_items")
+    product = models.ForeignKey(Product, on_delete=models.CASCADE, related_name="wishlisted")
+    added_at = models.DateTimeField(auto_now_add=True)
+
+    class Meta:
+        ordering = ["-added_at"]
+        constraints = [
+            models.UniqueConstraint(fields=["user", "product"], name="unique_wishlist_item"),
+        ]
+
+    def __str__(self):
+        return f"{self.user_id} likes {self.product_id}"

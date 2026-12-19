@@ -91,6 +91,7 @@ Admin accounts can only be created from the server with `createsuperuser`, and n
 4. **Staff:** log in as Admin, open **Users > Add staff member**. Staff log in and see the same panel with fewer powers.
 5. As Admin or Staff, open **Product Review** and approve the product. It now appears on the home page for everyone.
 6. Create categories first in **Categories** (or run `python manage.py seed_categories`).
+7. **Shopping:** log in as a Customer. Tap the heart on a product to save it (**Wishlist**), open a product and press **Add to cart**, then open **Cart** to change quantities. Save your delivery addresses from **Profile > Manage my delivery addresses**. Checkout comes in the next step.
 
 ## API reference
 
@@ -111,6 +112,21 @@ Admin accounts can only be created from the server with `createsuperuser`, and n
 | GET | /api/categories/ | All categories (flat list with `parent`) |
 | GET | /api/products/ | Products. Query: `search`, `category` (slug), `min_price`, `max_price`, `brand`, `in_stock`, `ordering` (`price`, `-price`, `-created_at`), `page` |
 | GET | /api/products/<slug>/ | Product detail with images |
+
+### Customer: cart, wishlist, addresses (customers only)
+| Method | URL | Purpose |
+|---|---|---|
+| GET | /api/cart/ | The cart with live prices, totals, and a flag on lines that cannot be bought |
+| POST | /api/cart/items/ | `{"product_id": 5, "quantity": 2}` adds, or increases if already in the cart |
+| PATCH | /api/cart/items/<id>/ | `{"quantity": 3}` |
+| DELETE | /api/cart/items/<id>/ | Remove a line |
+| DELETE | /api/cart/ | Empty the cart |
+| GET | /api/wishlist/ | Saved products (cards), newest first |
+| GET | /api/wishlist/ids/ | Ids of saved products (for the heart icons) |
+| POST | /api/wishlist/ | `{"product_id": 5}` (saving twice is harmless) |
+| DELETE | /api/wishlist/<product_id>/ | Remove |
+| GET/POST | /api/addresses/ | Saved delivery addresses / add one (the first becomes the default) |
+| PATCH/DELETE | /api/addresses/<id>/ | Edit (`{"is_default": true}` makes it the default) / delete |
 
 ### Store pages (public)
 | Method | URL | Purpose |
@@ -149,6 +165,15 @@ Admin accounts can only be created from the server with `createsuperuser`, and n
 | POST | /api/admin/products/<id>/approve/ | Staff, Admin | Approve (needs at least one image) |
 | POST | /api/admin/products/<id>/reject/ | Staff, Admin | Reject, body: `{"reason": "..."}` |
 
+## Cart, wishlist and addresses
+- Only **customers** have a cart, wishlist and addresses. Guests who press "Add to cart" or the heart are sent to login and brought back. Sellers, staff and admins do not shop with those accounts.
+- The cart stores only the product and quantity. **Prices are always read live**, so a cart can never show an old price. Checkout (next steps) will lock the price into the order.
+- A product can be added only if it is public (approved, visible, seller approved and active) and in stock. You cannot add more than the stock, more than 10 of one item, or more than 30 different products.
+- If a product later sells out, is hidden or the seller is blocked, its cart line stays but is flagged ("Out of stock", "Only 2 left in stock", "No longer available") and is left out of the total. The customer can still lower the quantity or remove it.
+- Wishlist: only products customers can still see are listed. Up to 200 saved products.
+- Addresses: up to 10 per customer, exactly one default (enforced by the database). The first address is the default, deleting the default hands the role to another address. Pincode, mobile number and state are validated.
+- Every cart line, wishlist entry and address belongs to one customer. Another customer's id returns 404.
+
 ## Seller store and commission
 - A seller must complete the **store profile** (store name, support phone, pickup address) before adding products. Bank details are needed later, for payouts.
 - Customers see "Sold by <store>" on every product and can open the public store page (`/store/<slug>`). Only the store name, about text, logo, city and state are public. Address, phone, PAN, GST and bank details are private.
@@ -168,7 +193,7 @@ Admin accounts can only be created from the server with `createsuperuser`, and n
 cd backend
 python manage.py test --settings=config.settings_test
 ```
-105 tests. They use an in-memory database and local file storage, so no PostgreSQL or Cloudinary is needed.
+135 tests. They use an in-memory database and local file storage, so no PostgreSQL or Cloudinary is needed.
 
 ## Security
 - All secrets live in `.env` (listed in `.gitignore`)
@@ -179,6 +204,7 @@ python manage.py test --settings=config.settings_test
 - Only Customer, Seller and Delivery Partner can self-register. Staff and Admin are created by an Admin. Extra fields such as `is_superuser` or `is_approved` in a request are ignored
 - Role, approval status, product status and seller cannot be changed by the client
 - A seller can only see and edit their own products and images (others get 404)
+- Cart, wishlist and address APIs are customer-only and scoped to the logged in user. Stock and availability are checked on the server, never trusted from the browser. Cart changes lock the cart row so two quick requests cannot push the quantity past the stock
 - PAN and bank account numbers are encrypted at rest (Fernet) with `FIELD_ENCRYPTION_KEY` and returned masked only. Django admin is off, so there is no screen that shows them in full
 - Seller and Delivery accounts need approval before they can work. Revoking approval takes effect on the very next request
 - Blocking a user blacklists all their refresh tokens, so they are logged out everywhere at once
@@ -208,9 +234,8 @@ After each step: `git add . && git commit -m "Step N: ..." && git push`.
 2. Custom User, roles, JWT login/register (done)
 3. Categories, products, Cloudinary images, seller panel, staff review (done)
 4. Seller store profile, bank details and commission rate (done). Earnings and payouts come with orders
-5. Cart, wishlist, addresses
+5. Cart, wishlist, addresses (done)
 6. Orders and checkout (COD), then seller earnings and payouts
-
 7. Delivery partner flow and tracking
 8. Admin Panel: users, categories, product review (done). Orders, delivery and reports pages come later
 9. Reviews and ratings

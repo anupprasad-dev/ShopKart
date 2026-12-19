@@ -1,6 +1,6 @@
 from django.urls import path
 
-from . import admin_views, views
+from . import address_views, admin_views, views
 
 urlpatterns = [
     path("health/", views.health, name="health"),
@@ -10,6 +10,9 @@ urlpatterns = [
     path("auth/logout/", views.LogoutView.as_view(), name="logout"),
     path("auth/me/", views.MeView.as_view(), name="me"),
     path("auth/change-password/", views.ChangePasswordView.as_view(), name="change-password"),
+    # Customer addresses
+    path("addresses/", address_views.AddressListCreateView.as_view(), name="addresses"),
+    path("addresses/<int:pk>/", address_views.AddressDetailView.as_view(), name="address"),
     # Admin panel
     path("admin/stats/", admin_views.AdminStatsView.as_view(), name="admin-stats"),
     path("admin/users/", admin_views.AdminUserListCreateView.as_view(), name="admin-users"),

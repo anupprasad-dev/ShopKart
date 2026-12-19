@@ -2,7 +2,10 @@ from django.contrib.auth import password_validation
 from rest_framework import serializers
 from rest_framework_simplejwt.serializers import TokenObtainPairSerializer
 
-from .models import SELF_REGISTER_ROLES, Role, User, phone_validator
+from apps.sellers.constants import INDIAN_STATES
+from apps.sellers.validators import PINCODE_RE, check
+
+from .models import SELF_REGISTER_ROLES, Address, Role, User, phone_validator
 
 
 class UserSerializer(serializers.ModelSerializer):
@@ -126,3 +129,29 @@ class LoginSerializer(TokenObtainPairSerializer):
         data = super().validate(attrs)
         data["user"] = UserSerializer(self.user).data
         return data
+
+
+class AddressSerializer(serializers.ModelSerializer):
+    class Meta:
+        model = Address
+        fields = ("id", "full_name", "phone", "line1", "line2", "landmark", "city", "state",
+                  "pincode", "address_type", "is_default")
+        read_only_fields = ("id",)
+
+    def _tidy(self, value):
+        return " ".join(value.split())
+
+    validate_full_name = validate_line1 = validate_line2 = validate_landmark = validate_city = _tidy
+
+    def validate_state(self, value):
+        if value not in INDIAN_STATES:
+            raise serializers.ValidationError("Select a valid state.")
+        return value
+
+    def validate_pincode(self, value):
+        return check(value, PINCODE_RE, "Enter a valid 6-digit pincode.", upper=False)
+
+    def validate_is_default(self, value):
+        if value is False and self.instance is not None and self.instance.is_default:
+            raise serializers.ValidationError("Make another address the default instead.")
+        return value
