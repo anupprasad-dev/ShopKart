@@ -5,6 +5,7 @@ from django.core.files.uploadedfile import SimpleUploadedFile
 from PIL import Image
 from rest_framework.test import APIClient, APITestCase
 
+from apps.sellers.testing import make_store
 from apps.users.models import User
 
 from .models import Category, Product, ProductImage
@@ -37,6 +38,8 @@ class BaseCase(APITestCase):
         self.seller = make_user("seller@x.com", "seller")
         self.other_seller = make_user("other@x.com", "seller")
         self.pending_seller = make_user("new@x.com", "seller", approved=False)
+        for seller in (self.seller, self.other_seller, self.pending_seller):
+            make_store(seller)
         self.customer = make_user("cust@x.com", "customer")
         self.staff = make_user("staff@x.com", "staff")
         self.electronics = Category.objects.create(name="Electronics")

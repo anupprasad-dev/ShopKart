@@ -5,6 +5,7 @@ from django.urls import include, path
 urlpatterns = [
     path("api/", include("apps.users.urls")),
     path("api/", include("apps.products.urls")),
+    path("api/", include("apps.sellers.urls")),
 ]
 
 # ShopKart has its own Admin Panel (React). Django's built-in admin is OFF by default.

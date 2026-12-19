@@ -2,6 +2,7 @@ from django.core.cache import cache
 from rest_framework.test import APIClient, APITestCase
 
 from apps.products.models import Category, Product
+from apps.sellers.testing import make_store
 
 from .models import Role, User
 
@@ -10,9 +11,12 @@ USERS = "/api/admin/users/"
 
 
 def mk(email, role, approved=True):
-    return User.objects.create_user(
+    user = User.objects.create_user(
         email, PASSWORD, full_name=email.split("@")[0], role=role, is_approved=approved, phone="9876543210"
     )
+    if role == "seller":
+        make_store(user)
+    return user
 
 
 def login_client(user):

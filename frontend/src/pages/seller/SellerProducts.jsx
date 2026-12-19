@@ -20,6 +20,15 @@ export default function SellerProducts() {
   const [page, setPage] = useState(1);
   const [data, setData] = useState(null);
   const [error, setError] = useState("");
+  const [storeReady, setStoreReady] = useState(null); // null = still checking
+
+  useEffect(() => {
+    if (!user.is_approved) return;
+    api
+      .get("/seller/store/")
+      .then((res) => setStoreReady(res.data.is_complete))
+      .catch(() => setStoreReady(false));
+  }, [user.is_approved]);
 
   const load = useCallback(() => {
     const query = new URLSearchParams({ page });
@@ -48,12 +57,19 @@ export default function SellerProducts() {
     <div className="mx-auto max-w-6xl px-4 py-6">
       <div className="mb-4 flex flex-wrap items-center justify-between gap-3">
         <h1 className="text-2xl font-bold">My Products</h1>
-        {user.is_approved && (
+        {user.is_approved && storeReady && (
           <Link to="/seller/products/new" className="rounded bg-accent px-4 py-2 font-semibold text-white">
             + Add product
           </Link>
         )}
       </div>
+
+      {user.is_approved && storeReady === false && (
+        <p className="mb-4 rounded bg-yellow-50 px-4 py-3 text-sm text-yellow-800">
+          Set up your store first (name, pickup address and phone) to start adding products.{" "}
+          <Link to="/seller/store" className="font-semibold underline">Set up my store</Link>
+        </p>
+      )}
 
       {!user.is_approved && (
         <p className="mb-4 rounded bg-yellow-50 px-4 py-3 text-sm text-yellow-800">

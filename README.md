@@ -40,9 +40,16 @@ On Windows, if activation is blocked: `Set-ExecutionPolicy -Scope CurrentUser Re
 pip install -r requirements.txt
 ```
 
-Create your `.env` file from the example and fill it in (DB password, Cloudinary keys, a new SECRET_KEY):
+Create your `.env` file from the example and fill it in (DB password, Cloudinary keys, a new SECRET_KEY, and a FIELD_ENCRYPTION_KEY):
 - Windows: `copy .env.example .env`
 - Mac / Linux: `cp .env.example .env`
+
+Generate the two keys (run each, paste the output into `.env`):
+```bash
+python -c "from django.core.management.utils import get_random_secret_key as g; print(g())"          # SECRET_KEY
+python -c "from cryptography.fernet import Fernet; print(Fernet.generate_key().decode())"            # FIELD_ENCRYPTION_KEY
+```
+`FIELD_ENCRYPTION_KEY` encrypts sellers' PAN and bank account numbers. **Keep a safe copy of it.** If it is lost or changed, those encrypted values cannot be read again. It is optional while `DEBUG=True` (a key is derived from SECRET_KEY) but required in production.
 
 ```bash
 python manage.py migrate
@@ -72,6 +79,7 @@ Log in at http://localhost:5173/login with the account from `createsuperuser`. A
 | Users | Search and filter; approve or revoke Sellers and Delivery Partners; block or unblock accounts (blocked users are logged out immediately) | Customers, Sellers, Delivery | plus Staff |
 | Users > Add staff member | Create a Staff account | no | yes |
 | Product Review | Approve or reject seller products (rejection needs a reason) | yes | yes |
+| Users > Store (sellers) | See the store, pickup address, masked PAN/bank details, and the seller's commission rate | view | view and change commission |
 | Categories | Add, rename, move, hide/show, change image | yes | yes, and delete (only if unused) |
 
 Admin accounts can only be created from the server with `createsuperuser`, and nobody can edit an Admin account (or their own account) from the panel.
@@ -79,7 +87,7 @@ Admin accounts can only be created from the server with `createsuperuser`, and n
 ## How to try everything
 1. **Customer:** sign up with role Customer and browse the home page.
 2. **Seller:** sign up with role Seller. Then log in as Admin, open **Users**, tick "Waiting for approval", and click **Approve**.
-3. As the approved seller, open **My Products > Add product**, save it, then upload 1 to 6 images (they go to Cloudinary).
+3. As the approved seller, open **My Store** and fill in the store name, pickup address and phone. (Bank details are optional for now and ask for your password.) Then open **My Products > Add product**, save it, and upload 1 to 6 images (they go to Cloudinary).
 4. **Staff:** log in as Admin, open **Users > Add staff member**. Staff log in and see the same panel with fewer powers.
 5. As Admin or Staff, open **Product Review** and approve the product. It now appears on the home page for everyone.
 6. Create categories first in **Categories** (or run `python manage.py seed_categories`).
@@ -104,7 +112,20 @@ Admin accounts can only be created from the server with `createsuperuser`, and n
 | GET | /api/products/ | Products. Query: `search`, `category` (slug), `min_price`, `max_price`, `brand`, `in_stock`, `ordering` (`price`, `-price`, `-created_at`), `page` |
 | GET | /api/products/<slug>/ | Product detail with images |
 
-### Seller (approved sellers only)
+### Store pages (public)
+| Method | URL | Purpose |
+|---|---|---|
+| GET | /api/stores/<slug>/ | Public store page details (name, about, logo, city, product count) |
+| GET | /api/products/?store=<slug> | A store's products |
+
+### Seller store (approved sellers only)
+| Method | URL | Purpose |
+|---|---|---|
+| GET | /api/seller/store/ | Own store (404 until created). PAN and account number come back masked only |
+| PUT | /api/seller/store/ | Create the store or save the whole form (multipart, optional `logo`, `remove_logo`) |
+| PATCH | /api/seller/store/ | Change some fields. Adding or changing PAN or bank details needs `password` |
+
+### Seller products (approved sellers only)
 | Method | URL | Purpose |
 |---|---|---|
 | GET/POST | /api/seller/products/ | Own products / create (starts as `pending`) |
@@ -122,9 +143,18 @@ Admin accounts can only be created from the server with `createsuperuser`, and n
 | GET/POST | /api/admin/categories/ | Staff, Admin | All categories (including hidden) / create |
 | PATCH | /api/admin/categories/<id>/ | Staff, Admin | Rename, move, hide, change image |
 | DELETE | /api/admin/categories/<id>/ | Admin | Delete (only if no products or sub categories) |
+| GET | /api/admin/users/<id>/store/ | Staff, Admin | A seller's store details (PAN and account number masked) |
+| PATCH | /api/admin/users/<id>/store/ | Admin | `{"commission_percent": 12.5}` (0 to 50) |
 | GET | /api/admin/products/?status=pending | Staff, Admin | Products to review |
 | POST | /api/admin/products/<id>/approve/ | Staff, Admin | Approve (needs at least one image) |
 | POST | /api/admin/products/<id>/reject/ | Staff, Admin | Reject, body: `{"reason": "..."}` |
+
+## Seller store and commission
+- A seller must complete the **store profile** (store name, support phone, pickup address) before adding products. Bank details are needed later, for payouts.
+- Customers see "Sold by <store>" on every product and can open the public store page (`/store/<slug>`). Only the store name, about text, logo, city and state are public. Address, phone, PAN, GST and bank details are private.
+- **PAN and bank account numbers are encrypted in the database** and the API only ever returns a masked version (for example `XXXXXXXX9012`), to the seller and to the Admin Panel alike.
+- Adding or changing PAN or bank details asks for the seller's password again, and that check is rate limited (10 per minute) so a stolen login cannot be used to guess it.
+- Every seller has their own commission rate. New sellers get `COMMISSION_PERCENT` from `.env` (10 by default). Only an Admin can change it, from Users > Store. Seller earnings and payouts appear together with orders in Step 6, using the helper `apps/sellers/commission.py` (the commission and the seller's share always add up to the exact amount).
 
 ## Product rules
 - New products start as **pending**. Only **approved + visible** products of **approved sellers** are public.
@@ -138,7 +168,7 @@ Admin accounts can only be created from the server with `createsuperuser`, and n
 cd backend
 python manage.py test --settings=config.settings_test
 ```
-72 tests. They use an in-memory database and local file storage, so no PostgreSQL or Cloudinary is needed.
+105 tests. They use an in-memory database and local file storage, so no PostgreSQL or Cloudinary is needed.
 
 ## Security
 - All secrets live in `.env` (listed in `.gitignore`)
@@ -149,6 +179,7 @@ python manage.py test --settings=config.settings_test
 - Only Customer, Seller and Delivery Partner can self-register. Staff and Admin are created by an Admin. Extra fields such as `is_superuser` or `is_approved` in a request are ignored
 - Role, approval status, product status and seller cannot be changed by the client
 - A seller can only see and edit their own products and images (others get 404)
+- PAN and bank account numbers are encrypted at rest (Fernet) with `FIELD_ENCRYPTION_KEY` and returned masked only. Django admin is off, so there is no screen that shows them in full
 - Seller and Delivery accounts need approval before they can work. Revoking approval takes effect on the very next request
 - Blocking a user blacklists all their refresh tokens, so they are logged out everywhere at once
 - Staff cannot see or change Staff/Admin accounts. Nobody can edit an Admin account or their own account through the panel. The panel can only change `is_approved` and `is_active`, never roles or passwords
@@ -176,9 +207,10 @@ After each step: `git add . && git commit -m "Step N: ..." && git push`.
 1. Project setup (done)
 2. Custom User, roles, JWT login/register (done)
 3. Categories, products, Cloudinary images, seller panel, staff review (done)
-4. Seller store profile and earnings
+4. Seller store profile, bank details and commission rate (done). Earnings and payouts come with orders
 5. Cart, wishlist, addresses
-6. Orders and checkout (COD)
+6. Orders and checkout (COD), then seller earnings and payouts
+
 7. Delivery partner flow and tracking
 8. Admin Panel: users, categories, product review (done). Orders, delivery and reports pages come later
 9. Reviews and ratings

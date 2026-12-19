@@ -10,6 +10,7 @@ from rest_framework.response import Response
 from rest_framework.throttling import ScopedRateThrottle, UserRateThrottle
 from rest_framework.views import APIView
 
+from apps.sellers.exceptions import StoreProfileRequired
 from apps.users.permissions import IsAdminRole, IsSeller, IsStaffRole
 
 from .filters import ProductFilter
@@ -50,7 +51,7 @@ class ProductListView(generics.ListAPIView):
     ordering = ["-created_at"]
 
     def get_queryset(self):
-        return Product.objects.public().select_related("category").prefetch_related("images")
+        return Product.objects.public().select_related("category", "seller__store").prefetch_related("images")
 
 
 class ProductDetailView(generics.RetrieveAPIView):
@@ -60,7 +61,7 @@ class ProductDetailView(generics.RetrieveAPIView):
     lookup_field = "slug"
 
     def get_queryset(self):
-        return Product.objects.public().select_related("category").prefetch_related("images")
+        return Product.objects.public().select_related("category", "seller__store").prefetch_related("images")
 
 
 # ================================================================ Seller
@@ -83,6 +84,10 @@ class SellerProductListCreateView(SellerProductQuerysetMixin, generics.ListCreat
     ordering_fields = ["created_at", "price", "stock"]
 
     def perform_create(self, serializer):
+        # A seller must set up the store (name, pickup address, phone) before listing products
+        store = getattr(self.request.user, "store", None)
+        if not store or not store.is_complete:
+            raise StoreProfileRequired()
         serializer.save(seller=self.request.user, status=Product.Status.PENDING)
 
 

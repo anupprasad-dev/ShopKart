@@ -17,6 +17,16 @@ ALLOWED_HOSTS = config("ALLOWED_HOSTS", default="localhost,127.0.0.1", cast=Csv(
 # Django's built-in admin site is disabled. ShopKart uses its own Admin Panel instead.
 ENABLE_DJANGO_ADMIN = config("ENABLE_DJANGO_ADMIN", default=False, cast=bool)
 
+# Key used to encrypt PAN and bank account numbers in the database.
+# Generate one with:
+#   python -c "from cryptography.fernet import Fernet; print(Fernet.generate_key().decode())"
+# Keep a safe copy: without it the encrypted data cannot be read again.
+FIELD_ENCRYPTION_KEY = config("FIELD_ENCRYPTION_KEY", default="")
+if not DEBUG and not FIELD_ENCRYPTION_KEY:
+    from django.core.exceptions import ImproperlyConfigured
+
+    raise ImproperlyConfigured("Set FIELD_ENCRYPTION_KEY in .env when DEBUG is False.")
+
 INSTALLED_APPS = [
     "django.contrib.admin",
     "django.contrib.auth",
@@ -148,6 +158,7 @@ REST_FRAMEWORK = {
         "user": "240/min",
         "auth": "10/min",    # login / register
         "upload": "30/min",  # image uploads
+        "sensitive": "10/min",  # saving store / bank details (asks for the password)
     },
 }
 

@@ -70,6 +70,14 @@ export default function ProductDetail() {
             {product.brand && ` · ${product.brand}`}
           </p>
           <h1 className="mt-1 text-2xl font-bold">{product.name}</h1>
+          {product.store && (
+            <p className="mt-1 text-sm text-gray-600">
+              Sold by{" "}
+              <Link to={`/store/${product.store.slug}`} className="font-medium text-brand">
+                {product.store.name}
+              </Link>
+            </p>
+          )}
           <div className="mt-4 flex flex-wrap items-baseline gap-3">
             <span className="text-3xl font-bold">{formatPrice(product.price)}</span>
             {product.discount_percent > 0 && (

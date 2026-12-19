@@ -106,13 +106,21 @@ class ProductImageUpdateSerializer(serializers.Serializer):
 class ProductListSerializer(serializers.ModelSerializer):
     category = CategoryMiniSerializer(read_only=True)
     image = serializers.SerializerMethodField()
+    store = serializers.SerializerMethodField()
     discount_percent = serializers.IntegerField(read_only=True)
     in_stock = serializers.BooleanField(read_only=True)
 
     class Meta:
         model = Product
         fields = ("id", "name", "slug", "brand", "price", "mrp", "discount_percent",
-                  "in_stock", "category", "image")
+                  "in_stock", "category", "image", "store")
+
+    def get_store(self, obj):
+        """Name and slug of the store that sells this product (never the seller's personal details)."""
+        store = getattr(obj.seller, "store", None)  # also None if the seller has no store yet
+        if store and store.is_complete:
+            return {"name": store.store_name, "slug": store.slug}
+        return None
 
     def get_image(self, obj):
         images = list(obj.images.all())  # prefetched, primary image comes first

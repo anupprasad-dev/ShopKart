@@ -2,6 +2,7 @@ import { useCallback, useEffect, useState } from "react";
 import { useSearchParams } from "react-router-dom";
 import api from "../../api/client";
 import FormField from "../../components/FormField";
+import StoreDetailsModal from "../../components/admin/StoreDetailsModal";
 import Pagination from "../../components/Pagination";
 import { useAuth } from "../../context/AuthContext";
 import { getErrorMessage } from "../../utils/errors";
@@ -30,6 +31,7 @@ export default function Users() {
   const [showForm, setShowForm] = useState(false);
   const [staffForm, setStaffForm] = useState(EMPTY_STAFF);
   const [formError, setFormError] = useState("");
+  const [storeUserId, setStoreUserId] = useState(null); // seller whose store is open in the modal
 
   const role = params.get("role") || "";
   const pendingOnly = params.get("is_approved") === "false";
@@ -196,6 +198,14 @@ export default function Users() {
                   <td className="p-3">
                     {canManage(u) ? (
                       <div className="flex flex-wrap gap-2">
+                        {u.role === "seller" && (
+                          <button
+                            onClick={() => setStoreUserId(u.id)}
+                            className="rounded border border-brand px-3 py-1 text-xs font-medium text-brand"
+                          >
+                            Store
+                          </button>
+                        )}
                         {needsApproval(u) &&
                           (u.is_approved ? (
                             <button
@@ -243,6 +253,9 @@ export default function Users() {
         </div>
       )}
       {data && <Pagination page={page} count={data.count} onChange={(p) => update({ page: p })} />}
+      {storeUserId && (
+        <StoreDetailsModal userId={storeUserId} canEditCommission={isAdmin} onClose={() => setStoreUserId(null)} />
+      )}
     </div>
   );
 }

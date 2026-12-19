@@ -14,6 +14,8 @@ import ProductReview from "./pages/admin/ProductReview.jsx";
 import Users from "./pages/admin/Users.jsx";
 import ProductForm from "./pages/seller/ProductForm.jsx";
 import SellerProducts from "./pages/seller/SellerProducts.jsx";
+import StoreProfile from "./pages/seller/StoreProfile.jsx";
+import StorePage from "./pages/StorePage.jsx";
 
 const seller = (element) => <ProtectedRoute roles={["seller"]}>{element}</ProtectedRoute>;
 
@@ -24,6 +26,7 @@ export default function App() {
       <Route element={<StoreLayout />}>
         <Route path="/" element={<Home />} />
         <Route path="/products/:slug" element={<ProductDetail />} />
+        <Route path="/store/:slug" element={<StorePage />} />
         <Route path="/login" element={<Login />} />
         <Route path="/register" element={<Register />} />
         <Route path="/unauthorized" element={<Unauthorized />} />
@@ -32,6 +35,7 @@ export default function App() {
         <Route path="/profile" element={<ProtectedRoute><Profile /></ProtectedRoute>} />
 
         {/* Seller */}
+        <Route path="/seller/store" element={seller(<StoreProfile />)} />
         <Route path="/seller/products" element={seller(<SellerProducts />)} />
         <Route path="/seller/products/new" element={seller(<ProductForm />)} />
         <Route path="/seller/products/:id/edit" element={seller(<ProductForm />)} />

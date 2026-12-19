@@ -45,7 +45,10 @@ export default function Navbar() {
 
         <div className="ml-auto flex items-center gap-4 text-sm">
           {user?.role === "seller" && (
-            <Link to="/seller/products" className="hover:underline">My Products</Link>
+            <>
+              <Link to="/seller/products" className="hover:underline">My Products</Link>
+              <Link to="/seller/store" className="hover:underline">My Store</Link>
+            </>
           )}
           {(user?.role === "staff" || user?.role === "admin") && (
             <Link to="/admin" className="rounded bg-white/20 px-3 py-1 font-medium hover:bg-white/30">Admin Panel</Link>
