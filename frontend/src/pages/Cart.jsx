@@ -114,12 +114,26 @@ export default function Cart() {
         <dl className="space-y-2 text-sm">
           <div className="flex justify-between"><dt>Price (MRP)</dt><dd>{formatPrice(cart.total_mrp)}</dd></div>
           <div className="flex justify-between text-green-700"><dt>Discount</dt><dd>&minus; {formatPrice(cart.discount)}</dd></div>
-          <div className="flex justify-between border-t pt-2 text-base font-bold"><dt>Subtotal</dt><dd>{formatPrice(cart.subtotal)}</dd></div>
+          <div className="flex justify-between"><dt>Items total</dt><dd>{formatPrice(cart.subtotal)}</dd></div>
+          <div className="flex justify-between">
+            <dt>Delivery</dt>
+            <dd>{Number(cart.delivery_charge) === 0 ? <span className="text-green-700">FREE</span> : formatPrice(cart.delivery_charge)}</dd>
+          </div>
+          <div className="flex justify-between border-t pt-2 text-base font-bold"><dt>Total</dt><dd>{formatPrice(cart.total)}</dd></div>
         </dl>
-        <p className="text-xs text-gray-500">Delivery charges, if any, are added at checkout. Payment: Cash on Delivery.</p>
-        <button disabled className="w-full cursor-not-allowed rounded bg-gray-300 py-2.5 font-semibold text-gray-600">
-          Checkout (coming in the next step)
-        </button>
+        {Number(cart.delivery_charge) > 0 && (
+          <p className="text-xs text-gray-500">Add {formatPrice(cart.free_delivery_above - cart.subtotal)} more for free delivery.</p>
+        )}
+        <p className="text-xs text-gray-500">Payment: Cash on Delivery.</p>
+        {cart.subtotal > 0 ? (
+          <Link to="/checkout" className="block w-full rounded bg-accent py-2.5 text-center font-semibold text-white">
+            Proceed to checkout
+          </Link>
+        ) : (
+          <button disabled className="w-full cursor-not-allowed rounded bg-gray-300 py-2.5 font-semibold text-gray-600">
+            Nothing to check out
+          </button>
+        )}
       </aside>
     </div>
   );

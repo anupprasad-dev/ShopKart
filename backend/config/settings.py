@@ -135,6 +135,11 @@ MAX_CART_ITEMS = 30      # different products in the cart
 MAX_WISHLIST_ITEMS = 200
 MAX_ADDRESSES = 10
 
+# Checkout (amounts in rupees)
+DELIVERY_CHARGE = config("DELIVERY_CHARGE", default=40, cast=int)            # charged on small orders
+FREE_DELIVERY_ABOVE = config("FREE_DELIVERY_ABOVE", default=500, cast=int)   # free when subtotal reaches this
+COD_MAX_ORDER_VALUE = config("COD_MAX_ORDER_VALUE", default=50000, cast=int) # cash on delivery limit
+
 DEFAULT_AUTO_FIELD = "django.db.models.BigAutoField"
 
 AUTH_USER_MODEL = "users.User"
@@ -165,6 +170,7 @@ REST_FRAMEWORK = {
         "auth": "10/min",    # login / register
         "upload": "30/min",  # image uploads
         "sensitive": "10/min",  # saving store / bank details (asks for the password)
+        "checkout": "10/min",   # placing orders
     },
 }
 

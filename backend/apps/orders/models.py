@@ -1,3 +1,5 @@
+from decimal import Decimal
+
 from django.conf import settings
 from django.db import models
 
@@ -32,3 +34,131 @@ class CartItem(models.Model):
 
     def __str__(self):
         return f"{self.quantity} x {self.product_id}"
+
+
+# ====================================================================== Orders
+class ShipmentStatus(models.TextChoices):
+    PLACED = "placed", "Placed"
+    CONFIRMED = "confirmed", "Confirmed"
+    PACKED = "packed", "Packed"
+    SHIPPED = "shipped", "Shipped"
+    OUT_FOR_DELIVERY = "out_for_delivery", "Out for delivery"
+    DELIVERED = "delivered", "Delivered"
+    CANCELLED = "cancelled", "Cancelled"
+
+
+class Order(models.Model):
+    """
+    What the customer sees: one checkout. Items from different sellers are split into one
+    Shipment per seller (see below), because each seller packs and ships on their own.
+
+    The delivery address is COPIED here, so editing or deleting a saved address later
+    never changes an old order.
+    """
+
+    number = models.CharField(max_length=20, unique=True, editable=False)
+    customer = models.ForeignKey(settings.AUTH_USER_MODEL, on_delete=models.PROTECT, related_name="orders")
+    payment_method = models.CharField(max_length=10, default="cod", editable=False)
+
+    ship_full_name = models.CharField(max_length=100)
+    ship_phone = models.CharField(max_length=10)
+    ship_line1 = models.CharField(max_length=200)
+    ship_line2 = models.CharField(max_length=200, blank=True)
+    ship_landmark = models.CharField(max_length=100, blank=True)
+    ship_city = models.CharField(max_length=80)
+    ship_state = models.CharField(max_length=60)
+    ship_pincode = models.CharField(max_length=6)
+
+    subtotal = models.DecimalField(max_digits=12, decimal_places=2)
+    delivery_charge = models.DecimalField(max_digits=8, decimal_places=2, default=0)
+    total = models.DecimalField(max_digits=12, decimal_places=2)
+    created_at = models.DateTimeField(auto_now_add=True)
+
+    class Meta:
+        ordering = ["-created_at", "-id"]
+        constraints = [
+            models.CheckConstraint(
+                condition=models.Q(total=models.F("subtotal") + models.F("delivery_charge")),
+                name="order_total_is_subtotal_plus_delivery",
+            ),
+        ]
+
+    def __str__(self):
+        return self.number
+
+    @property
+    def status(self):
+        statuses = {s.status for s in self.shipments.all()}
+        if statuses == {ShipmentStatus.CANCELLED}:
+            return "cancelled"
+        if statuses <= {ShipmentStatus.CANCELLED, ShipmentStatus.DELIVERED}:
+            return "delivered"
+        return "processing"
+
+    @property
+    def payable_amount(self):
+        """What the customer still has to pay in cash. Cancelled shipments are not charged."""
+        live = [s for s in self.shipments.all() if s.status != ShipmentStatus.CANCELLED]
+        if not live:
+            return Decimal("0.00")
+        return sum((s.subtotal for s in live), Decimal("0.00")) + self.delivery_charge
+
+
+class Shipment(models.Model):
+    """The part of an order that one seller packs and ships. Holds the commission split."""
+
+    order = models.ForeignKey(Order, on_delete=models.CASCADE, related_name="shipments")
+    number = models.CharField(max_length=24, unique=True, editable=False)
+    seller = models.ForeignKey(settings.AUTH_USER_MODEL, on_delete=models.PROTECT, related_name="shipments")
+    status = models.CharField(max_length=20, choices=ShipmentStatus.choices, default=ShipmentStatus.PLACED, db_index=True)
+
+    subtotal = models.DecimalField(max_digits=12, decimal_places=2)
+    commission_percent = models.DecimalField(max_digits=5, decimal_places=2)
+    commission_amount = models.DecimalField(max_digits=12, decimal_places=2)
+    seller_amount = models.DecimalField(max_digits=12, decimal_places=2)
+
+    created_at = models.DateTimeField(auto_now_add=True)
+    confirmed_at = models.DateTimeField(null=True, blank=True)
+    packed_at = models.DateTimeField(null=True, blank=True)
+    shipped_at = models.DateTimeField(null=True, blank=True)
+    delivered_at = models.DateTimeField(null=True, blank=True)
+    cancelled_at = models.DateTimeField(null=True, blank=True)
+    cancel_reason = models.CharField(max_length=200, blank=True)
+    cancelled_by = models.ForeignKey(
+        settings.AUTH_USER_MODEL, null=True, blank=True, on_delete=models.SET_NULL, related_name="+"
+    )
+    cancelled_by_role = models.CharField(max_length=20, blank=True)
+
+    class Meta:
+        ordering = ["id"]
+        constraints = [
+            models.CheckConstraint(
+                condition=models.Q(subtotal=models.F("commission_amount") + models.F("seller_amount")),
+                name="shipment_subtotal_is_commission_plus_seller_amount",
+            ),
+        ]
+
+    def __str__(self):
+        return self.number
+
+
+class OrderItem(models.Model):
+    """A product line, frozen at the moment of purchase (name, image and price are copied)."""
+
+    shipment = models.ForeignKey(Shipment, on_delete=models.CASCADE, related_name="items")
+    product = models.ForeignKey(Product, null=True, on_delete=models.SET_NULL, related_name="order_items")
+    product_name = models.CharField(max_length=200)
+    image = models.URLField(max_length=500, blank=True)
+    price = models.DecimalField(max_digits=10, decimal_places=2)
+    mrp = models.DecimalField(max_digits=10, decimal_places=2)
+    quantity = models.PositiveSmallIntegerField()
+    line_total = models.DecimalField(max_digits=12, decimal_places=2)
+
+    class Meta:
+        ordering = ["id"]
+        constraints = [
+            models.CheckConstraint(condition=models.Q(quantity__gte=1), name="order_item_quantity_at_least_1"),
+        ]
+
+    def __str__(self):
+        return f"{self.quantity} x {self.product_name}"

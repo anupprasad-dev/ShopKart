@@ -7,12 +7,13 @@ Who can do what:
   Nobody - can change an Admin account through the API (done from the server only),
            and nobody can change their own account here.
 """
-from django.db.models import Count
+from django.db.models import Count, Sum
 from django.shortcuts import get_object_or_404
 from rest_framework import generics, status
 from rest_framework.response import Response
 from rest_framework.views import APIView
 
+from apps.orders.models import Shipment, ShipmentStatus
 from apps.products.models import Product
 
 from .models import Role, User
@@ -83,6 +84,10 @@ class AdminStatsView(APIView):
         by_role = dict(User.objects.values_list("role").annotate(n=Count("id")))
         pending = User.objects.filter(is_approved=False, is_active=True)
         products = dict(Product.objects.values_list("status").annotate(n=Count("id")))
+        shipments = dict(Shipment.objects.values_list("status").annotate(n=Count("id")))
+        delivered = Shipment.objects.filter(status=ShipmentStatus.DELIVERED).aggregate(
+            sales=Sum("subtotal"), commission=Sum("commission_amount")
+        )
         return Response({
             "users": {
                 "customers": by_role.get(Role.CUSTOMER, 0),
@@ -98,5 +103,18 @@ class AdminStatsView(APIView):
                 "pending": products.get(Product.Status.PENDING, 0),
                 "approved": products.get(Product.Status.APPROVED, 0),
                 "rejected": products.get(Product.Status.REJECTED, 0),
+            },
+            "orders": {
+                "to_confirm": shipments.get(ShipmentStatus.PLACED, 0),
+                "in_progress": sum(
+                    shipments.get(x, 0) for x in (
+                        ShipmentStatus.CONFIRMED, ShipmentStatus.PACKED,
+                        ShipmentStatus.SHIPPED, ShipmentStatus.OUT_FOR_DELIVERY,
+                    )
+                ),
+                "delivered": shipments.get(ShipmentStatus.DELIVERED, 0),
+                "cancelled": shipments.get(ShipmentStatus.CANCELLED, 0),
+                "sales": delivered["sales"] or 0,
+                "commission": delivered["commission"] or 0,
             },
         })

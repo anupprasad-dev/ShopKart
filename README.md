@@ -91,7 +91,8 @@ Admin accounts can only be created from the server with `createsuperuser`, and n
 4. **Staff:** log in as Admin, open **Users > Add staff member**. Staff log in and see the same panel with fewer powers.
 5. As Admin or Staff, open **Product Review** and approve the product. It now appears on the home page for everyone.
 6. Create categories first in **Categories** (or run `python manage.py seed_categories`).
-7. **Shopping:** log in as a Customer. Tap the heart on a product to save it (**Wishlist**), open a product and press **Add to cart**, then open **Cart** to change quantities. Save your delivery addresses from **Profile > Manage my delivery addresses**. Checkout comes in the next step.
+7. **Shopping:** log in as a Customer. Tap the heart on a product to save it (**Wishlist**), open a product and press **Add to cart**, then open **Cart** to change quantities. Save your delivery addresses from **Profile > Manage my delivery addresses**. Then open **Cart > Proceed to checkout**, pick an address and press **Place order** (Cash on Delivery). Track it under **My Orders**.
+8. **Orders as a seller:** open **Orders** in the top bar, then **Confirm order** and **Mark as packed**. **Earnings** shows what you have earned (delivered orders) and what is pending. Staff and Admin see every order under **Orders** in the Admin Panel. Delivery (shipped, out for delivery, delivered) comes in Step 7, so "earned" stays at zero until then.
 
 ## API reference
 
@@ -127,6 +128,23 @@ Admin accounts can only be created from the server with `createsuperuser`, and n
 | DELETE | /api/wishlist/<product_id>/ | Remove |
 | GET/POST | /api/addresses/ | Saved delivery addresses / add one (the first becomes the default) |
 | PATCH/DELETE | /api/addresses/<id>/ | Edit (`{"is_default": true}` makes it the default) / delete |
+
+### Orders (Step 6)
+| Method | URL | Who | Purpose |
+|---|---|---|---|
+| POST | /api/orders/ | Customer | `{"address_id": 3}` places a COD order from the cart. Rate limited (10 per minute) |
+| GET | /api/orders/ | Customer | My orders, newest first |
+| GET | /api/orders/<number>/ | Customer | One of my orders (others get 404) |
+| POST | /api/orders/shipments/<number>/cancel/ | Customer | Cancel one package while it is Placed or Confirmed. Body: `{"reason": "optional"}` |
+| GET | /api/seller/orders/?status=&search=&page= | Seller | My packages only. Shows customer name, city, state and pincode (no phone or street) |
+| POST | /api/seller/orders/<number>/confirm/ | Seller | Placed to Confirmed |
+| POST | /api/seller/orders/<number>/pack/ | Seller | Confirmed to Packed |
+| POST | /api/seller/orders/<number>/cancel/ | Seller | `{"reason": "required"}` while Placed or Confirmed |
+| GET | /api/seller/earnings/ | Seller | `earned` (delivered), `pending`, `cancelled` totals, after commission |
+| GET | /api/admin/orders/?status=&search=&page= | Staff, Admin | All packages with full address, customer, seller and money split |
+| POST | /api/admin/orders/<number>/cancel/ | Staff, Admin | `{"reason": "required"}`. Also works on Packed |
+
+`<number>` for seller and admin URLs is the **package (shipment) number**, like `SK261220483920-1`.
 
 ### Store pages (public)
 | Method | URL | Purpose |
@@ -167,19 +185,31 @@ Admin accounts can only be created from the server with `createsuperuser`, and n
 
 ## Cart, wishlist and addresses
 - Only **customers** have a cart, wishlist and addresses. Guests who press "Add to cart" or the heart are sent to login and brought back. Sellers, staff and admins do not shop with those accounts.
-- The cart stores only the product and quantity. **Prices are always read live**, so a cart can never show an old price. Checkout (next steps) will lock the price into the order.
+- The cart stores only the product and quantity. **Prices are always read live**, so a cart can never show an old price. Checkout copies the price into the order, so later price changes never affect it.
 - A product can be added only if it is public (approved, visible, seller approved and active) and in stock. You cannot add more than the stock, more than 10 of one item, or more than 30 different products.
 - If a product later sells out, is hidden or the seller is blocked, its cart line stays but is flagged ("Out of stock", "Only 2 left in stock", "No longer available") and is left out of the total. The customer can still lower the quantity or remove it.
 - Wishlist: only products customers can still see are listed. Up to 200 saved products.
 - Addresses: up to 10 per customer, exactly one default (enforced by the database). The first address is the default, deleting the default hands the role to another address. Pincode, mobile number and state are validated.
 - Every cart line, wishlist entry and address belongs to one customer. Another customer's id returns 404.
 
+## Orders and checkout
+- **Order** = one checkout. It is split into one **package (shipment) per seller**, because each seller confirms, packs and ships on their own. A customer buying from two sellers sees two packages in one order.
+- Payment is **Cash on Delivery** only. Allowed up to `COD_MAX_ORDER_VALUE` (50,000 by default). Delivery is `DELIVERY_CHARGE` (40) unless the items total reaches `FREE_DELIVERY_ABOVE` (500). All three can be changed in `.env`.
+- Checkout runs in **one database transaction** with the cart and product rows locked. Stock is checked again and reduced at that moment, so two people cannot buy the last item. If anything fails, nothing is saved. A second click finds an empty cart, so no double order.
+- The delivery address, product names, images and prices are **copied** into the order. Later edits or deleted addresses or products never change an old order.
+- The commission percentage and amounts are **frozen per package** at purchase time (the database checks that commission + seller amount = sale amount). Changing a seller's rate later does not touch old orders.
+- Status flow now: Placed, Confirmed (seller), Packed (seller). Shipped, Out for delivery and Delivered come in Step 7.
+- Cancelling: the customer or the seller can cancel while Placed or Confirmed. Staff and Admin can also cancel a Packed package. Sellers, Staff and Admin must give a reason. Cancelling puts the stock back, once only.
+- If one package of a multi-seller order is cancelled, the delivery charge stays until all packages are cancelled. The customer sees the amount still to pay.
+- Customers with orders cannot be deleted (orders are kept as records).
+- Privacy: a seller never sees the customer's phone, email or street address. Delivery partners will get what they need in Step 7.
+
 ## Seller store and commission
 - A seller must complete the **store profile** (store name, support phone, pickup address) before adding products. Bank details are needed later, for payouts.
 - Customers see "Sold by <store>" on every product and can open the public store page (`/store/<slug>`). Only the store name, about text, logo, city and state are public. Address, phone, PAN, GST and bank details are private.
 - **PAN and bank account numbers are encrypted in the database** and the API only ever returns a masked version (for example `XXXXXXXX9012`), to the seller and to the Admin Panel alike.
 - Adding or changing PAN or bank details asks for the seller's password again, and that check is rate limited (10 per minute) so a stolen login cannot be used to guess it.
-- Every seller has their own commission rate. New sellers get `COMMISSION_PERCENT` from `.env` (10 by default). Only an Admin can change it, from Users > Store. Seller earnings and payouts appear together with orders in Step 6, using the helper `apps/sellers/commission.py` (the commission and the seller's share always add up to the exact amount).
+- Every seller has their own commission rate. New sellers get `COMMISSION_PERCENT` from `.env` (10 by default). Only an Admin can change it, from Users > Store. Each order package stores the commission and the seller's share (they always add up to the exact amount, using `apps/sellers/commission.py`). The seller sees them under Earnings. Bank payouts come in a later step.
 
 ## Product rules
 - New products start as **pending**. Only **approved + visible** products of **approved sellers** are public.
@@ -193,7 +223,7 @@ Admin accounts can only be created from the server with `createsuperuser`, and n
 cd backend
 python manage.py test --settings=config.settings_test
 ```
-135 tests. They use an in-memory database and local file storage, so no PostgreSQL or Cloudinary is needed.
+174 tests. They use an in-memory database and local file storage, so no PostgreSQL or Cloudinary is needed.
 
 ## Security
 - All secrets live in `.env` (listed in `.gitignore`)
@@ -204,6 +234,7 @@ python manage.py test --settings=config.settings_test
 - Only Customer, Seller and Delivery Partner can self-register. Staff and Admin are created by an Admin. Extra fields such as `is_superuser` or `is_approved` in a request are ignored
 - Role, approval status, product status and seller cannot be changed by the client
 - A seller can only see and edit their own products and images (others get 404)
+- Orders: checkout is rate limited, runs in one locked transaction, and only trusts the server's prices and stock. Customers see only their own orders, sellers only their own packages (others get 404), and sellers never see phone or street address
 - Cart, wishlist and address APIs are customer-only and scoped to the logged in user. Stock and availability are checked on the server, never trusted from the browser. Cart changes lock the cart row so two quick requests cannot push the quantity past the stock
 - PAN and bank account numbers are encrypted at rest (Fernet) with `FIELD_ENCRYPTION_KEY` and returned masked only. Django admin is off, so there is no screen that shows them in full
 - Seller and Delivery accounts need approval before they can work. Revoking approval takes effect on the very next request
@@ -235,8 +266,8 @@ After each step: `git add . && git commit -m "Step N: ..." && git push`.
 3. Categories, products, Cloudinary images, seller panel, staff review (done)
 4. Seller store profile, bank details and commission rate (done). Earnings and payouts come with orders
 5. Cart, wishlist, addresses (done)
-6. Orders and checkout (COD), then seller earnings and payouts
+6. Orders and checkout (COD), seller orders and earnings (done)
 7. Delivery partner flow and tracking
-8. Admin Panel: users, categories, product review (done). Orders, delivery and reports pages come later
+8. Admin Panel: users, categories, product review (done). Orders page is done. Delivery and reports pages come later
 9. Reviews and ratings
 10. Deployment

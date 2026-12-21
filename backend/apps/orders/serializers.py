@@ -1,10 +1,12 @@
 from decimal import Decimal
 
+from django.conf import settings
 from rest_framework import serializers
 
 from apps.products.utils import THUMB, cloudinary_variant
 
 from .models import Cart
+from .pricing import delivery_charge_for
 
 
 class AddToCartSerializer(serializers.Serializer):
@@ -79,4 +81,8 @@ def serialize_cart(cart):
         "subtotal": subtotal,
         "total_mrp": total_mrp,
         "discount": total_mrp - subtotal,
+        "delivery_charge": delivery_charge_for(subtotal),
+        "total": subtotal + delivery_charge_for(subtotal),
+        "free_delivery_above": settings.FREE_DELIVERY_ABOVE,
+        "cod_max_order_value": settings.COD_MAX_ORDER_VALUE,
     }

@@ -49,11 +49,14 @@ export default function Navbar() {
           {user?.role === "seller" && (
             <>
               <Link to="/seller/products" className="hover:underline">My Products</Link>
+              <Link to="/seller/orders" className="hover:underline">Orders</Link>
+              <Link to="/seller/earnings" className="hover:underline">Earnings</Link>
               <Link to="/seller/store" className="hover:underline">My Store</Link>
             </>
           )}
           {user?.role === "customer" && (
             <>
+              <Link to="/orders" className="hover:underline">My Orders</Link>
               <Link to="/wishlist" className="hover:underline">Wishlist</Link>
               <Link to="/cart" className="relative rounded bg-white/20 px-3 py-1 font-medium hover:bg-white/30">
                 Cart

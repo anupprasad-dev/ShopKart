@@ -5,6 +5,7 @@ import { ROLE_LABEL } from "../../utils/roles";
 const LINKS = [
   { to: "/admin", label: "Dashboard", end: true },
   { to: "/admin/users", label: "Users" },
+  { to: "/admin/orders", label: "Orders" },
   { to: "/admin/products", label: "Product Review" },
   { to: "/admin/categories", label: "Categories" },
 ];

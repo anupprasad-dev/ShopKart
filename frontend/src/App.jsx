@@ -4,8 +4,11 @@ import ProtectedRoute from "./components/ProtectedRoute.jsx";
 import StoreLayout from "./components/StoreLayout.jsx";
 import Addresses from "./pages/Addresses.jsx";
 import Cart from "./pages/Cart.jsx";
+import Checkout from "./pages/Checkout.jsx";
 import Home from "./pages/Home.jsx";
 import Login from "./pages/Login.jsx";
+import OrderDetail from "./pages/OrderDetail.jsx";
+import Orders from "./pages/Orders.jsx";
 import ProductDetail from "./pages/ProductDetail.jsx";
 import Profile from "./pages/Profile.jsx";
 import Register from "./pages/Register.jsx";
@@ -13,9 +16,12 @@ import Unauthorized from "./pages/Unauthorized.jsx";
 import Wishlist from "./pages/Wishlist.jsx";
 import Categories from "./pages/admin/Categories.jsx";
 import Dashboard from "./pages/admin/Dashboard.jsx";
+import AdminOrders from "./pages/admin/Orders.jsx";
 import ProductReview from "./pages/admin/ProductReview.jsx";
 import Users from "./pages/admin/Users.jsx";
+import Earnings from "./pages/seller/Earnings.jsx";
 import ProductForm from "./pages/seller/ProductForm.jsx";
+import SellerOrders from "./pages/seller/SellerOrders.jsx";
 import SellerProducts from "./pages/seller/SellerProducts.jsx";
 import StoreProfile from "./pages/seller/StoreProfile.jsx";
 import StorePage from "./pages/StorePage.jsx";
@@ -42,14 +48,19 @@ export default function App() {
         <Route path="/cart" element={customer(<Cart />)} />
         <Route path="/wishlist" element={customer(<Wishlist />)} />
         <Route path="/account/addresses" element={customer(<Addresses />)} />
+        <Route path="/checkout" element={customer(<Checkout />)} />
+        <Route path="/orders" element={customer(<Orders />)} />
+        <Route path="/orders/:number" element={customer(<OrderDetail />)} />
 
         {/* Seller */}
         <Route path="/seller/store" element={seller(<StoreProfile />)} />
         <Route path="/seller/products" element={seller(<SellerProducts />)} />
         <Route path="/seller/products/new" element={seller(<ProductForm />)} />
         <Route path="/seller/products/:id/edit" element={seller(<ProductForm />)} />
+        <Route path="/seller/orders" element={seller(<SellerOrders />)} />
+        <Route path="/seller/earnings" element={seller(<Earnings />)} />
 
-        {/* Coming in the next steps: checkout, orders, delivery */}
+        {/* Coming in the next steps: delivery partner flow and tracking */}
       </Route>
 
       {/* Admin Panel (separate sidebar layout). Staff and Admin only. */}
@@ -63,6 +74,7 @@ export default function App() {
       >
         <Route index element={<Dashboard />} />
         <Route path="users" element={<Users />} />
+        <Route path="orders" element={<AdminOrders />} />
         <Route path="products" element={<ProductReview />} />
         <Route path="categories" element={<Categories />} />
       </Route>

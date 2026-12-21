@@ -3,6 +3,7 @@ import { Link } from "react-router-dom";
 import api from "../../api/client";
 import { useAuth } from "../../context/AuthContext";
 import { getErrorMessage } from "../../utils/errors";
+import { formatPrice } from "../../utils/format";
 
 function Card({ label, value, to, highlight }) {
   const body = (
@@ -55,6 +56,19 @@ export default function Dashboard() {
               />
               <Card highlight label="Products to review" value={stats.products.pending} to="/admin/products" />
             </div>
+          </section>
+
+          <section>
+            <h2 className="mb-2 font-semibold">Orders</h2>
+            <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
+              <Card highlight label="New (not yet confirmed)" value={stats.orders.to_confirm} to="/admin/orders" />
+              <Card label="In progress" value={stats.orders.in_progress} to="/admin/orders" />
+              <Card label="Delivered" value={stats.orders.delivered} to="/admin/orders" />
+              <Card label="Cancelled" value={stats.orders.cancelled} to="/admin/orders" />
+            </div>
+            <p className="mt-2 text-sm text-gray-600">
+              Delivered sales: {formatPrice(stats.orders.sales)} &middot; ShopKart commission earned: {formatPrice(stats.orders.commission)}
+            </p>
           </section>
 
           <section>

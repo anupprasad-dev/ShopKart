@@ -1,15 +1,23 @@
 from django.conf import settings
 from django.db import transaction
+from django.db.models import Count, Sum
 from django.shortcuts import get_object_or_404
-from rest_framework import status
+from rest_framework import generics, serializers, status
 from rest_framework.response import Response
+from rest_framework.throttling import UserRateThrottle
 from rest_framework.views import APIView
 
 from apps.products.models import Product
 from apps.users.exceptions import BadRequest
-from apps.users.permissions import IsCustomer
+from apps.users.permissions import IsCustomer, IsSeller, IsStaffRole
 
-from .models import Cart, CartItem
+from . import services
+from .models import Cart, CartItem, Order, Shipment, ShipmentStatus
+from .order_serializers import (
+    AdminShipmentSerializer,
+    OrderSerializer,
+    SellerShipmentSerializer,
+)
 from .serializers import AddToCartSerializer, QuantitySerializer, get_cart, serialize_cart
 
 
@@ -96,3 +104,179 @@ class CartItemDetailView(APIView):
         cart = item.cart
         item.delete()
         return Response(serialize_cart(cart))
+
+
+# ====================================================================== Orders: customer
+class CheckoutThrottle(UserRateThrottle):
+    """Only placing an order is limited. Viewing orders is not."""
+
+    scope = "checkout"
+
+    def allow_request(self, request, view):
+        if request.method != "POST":
+            return True
+        return super().allow_request(request, view)
+
+
+class PlaceOrderSerializer(serializers.Serializer):
+    address_id = serializers.IntegerField(min_value=1)
+
+
+class CancelSerializer(serializers.Serializer):
+    reason = serializers.CharField(max_length=200, required=False, allow_blank=True, default="")
+
+
+def order_queryset():
+    return Order.objects.prefetch_related(
+        "shipments__items__product", "shipments__seller__store"
+    )
+
+
+class OrderListCreateView(generics.ListCreateAPIView):
+    """
+    GET  /api/orders/   my orders, newest first
+    POST /api/orders/   {"address_id": 3}  places a COD order from the cart
+    """
+
+    permission_classes = [IsCustomer]
+    serializer_class = OrderSerializer
+    throttle_classes = [UserRateThrottle, CheckoutThrottle]
+
+    def get_queryset(self):
+        return order_queryset().filter(customer=self.request.user)
+
+    def create(self, request, *args, **kwargs):
+        serializer = PlaceOrderSerializer(data=request.data)
+        serializer.is_valid(raise_exception=True)
+        order = services.place_order(request.user, serializer.validated_data["address_id"])
+        order = order_queryset().get(pk=order.pk)
+        return Response(OrderSerializer(order).data, status=status.HTTP_201_CREATED)
+
+
+class OrderDetailView(generics.RetrieveAPIView):
+    """GET /api/orders/<number>/  (404 for anyone else's order)"""
+
+    permission_classes = [IsCustomer]
+    serializer_class = OrderSerializer
+    lookup_field = "number"
+
+    def get_queryset(self):
+        return order_queryset().filter(customer=self.request.user)
+
+
+class CustomerCancelView(APIView):
+    """POST /api/orders/shipments/<shipment number>/cancel/  {"reason": "optional"}"""
+
+    permission_classes = [IsCustomer]
+
+    def post(self, request, number):
+        shipment = get_object_or_404(Shipment, number=number, order__customer=request.user)
+        serializer = CancelSerializer(data=request.data)
+        serializer.is_valid(raise_exception=True)
+        services.cancel_shipment(shipment.pk, request.user, serializer.validated_data["reason"])
+        return Response(OrderSerializer(order_queryset().get(pk=shipment.order_id)).data)
+
+
+# ====================================================================== Orders: seller
+def seller_shipments(user):
+    return Shipment.objects.filter(seller=user).select_related("order").prefetch_related("items")
+
+
+class SellerOrderListView(generics.ListAPIView):
+    """GET /api/seller/orders/?status=placed   the seller's own orders only"""
+
+    permission_classes = [IsSeller]
+    serializer_class = SellerShipmentSerializer
+    filterset_fields = ["status"]
+    search_fields = ["number", "order__ship_full_name"]
+    ordering = ["-created_at", "-id"]
+    ordering_fields = ["created_at", "subtotal"]
+
+    def get_queryset(self):
+        return seller_shipments(self.request.user)
+
+
+class SellerOrderDetailView(generics.RetrieveAPIView):
+    permission_classes = [IsSeller]
+    serializer_class = SellerShipmentSerializer
+    lookup_field = "number"
+
+    def get_queryset(self):
+        return seller_shipments(self.request.user)
+
+
+class SellerOrderActionView(APIView):
+    """POST /api/seller/orders/<number>/confirm|pack|cancel/"""
+
+    permission_classes = [IsSeller]
+    action = None
+
+    def post(self, request, number):
+        shipment = get_object_or_404(Shipment, number=number, seller=request.user)
+        if self.action == "cancel":
+            serializer = CancelSerializer(data=request.data)
+            serializer.is_valid(raise_exception=True)
+            services.cancel_shipment(shipment.pk, request.user, serializer.validated_data["reason"])
+        elif self.action == "confirm":
+            services.advance_shipment(shipment.pk, ShipmentStatus.CONFIRMED)
+        else:
+            services.advance_shipment(shipment.pk, ShipmentStatus.PACKED)
+        return Response(SellerShipmentSerializer(seller_shipments(request.user).get(pk=shipment.pk)).data)
+
+
+class SellerEarningsView(APIView):
+    """
+    GET /api/seller/earnings/
+    earned  = delivered orders (money the seller is owed, after ShopKart's commission)
+    pending = orders still on their way (not earned yet)
+    """
+
+    permission_classes = [IsSeller]
+
+    def get(self, request):
+        mine = Shipment.objects.filter(seller=request.user)
+
+        def totals(queryset):
+            row = queryset.aggregate(
+                orders=Count("id"), sales=Sum("subtotal"), commission=Sum("commission_amount"), earnings=Sum("seller_amount")
+            )
+            return {k: (v or 0) for k, v in row.items()}
+
+        S = ShipmentStatus
+        return Response({
+            "earned": totals(mine.filter(status=S.DELIVERED)),
+            "pending": totals(mine.exclude(status__in=[S.DELIVERED, S.CANCELLED])),
+            "cancelled": {"orders": mine.filter(status=S.CANCELLED).count()},
+        })
+
+
+# ====================================================================== Orders: staff / admin
+def admin_shipments():
+    return Shipment.objects.select_related("order__customer", "seller__store").prefetch_related("items__product")
+
+
+class AdminOrderListView(generics.ListAPIView):
+    """GET /api/admin/orders/?status=&search=&page=   (one row per seller shipment)"""
+
+    permission_classes = [IsStaffRole]
+    serializer_class = AdminShipmentSerializer
+    filterset_fields = ["status"]
+    search_fields = ["number", "order__number", "order__customer__email", "seller__email", "order__ship_full_name"]
+    ordering = ["-created_at", "-id"]
+    ordering_fields = ["created_at", "subtotal"]
+
+    def get_queryset(self):
+        return admin_shipments()
+
+
+class AdminOrderCancelView(APIView):
+    """POST /api/admin/orders/<shipment number>/cancel/  {"reason": "required"}"""
+
+    permission_classes = [IsStaffRole]
+
+    def post(self, request, number):
+        shipment = get_object_or_404(Shipment, number=number)
+        serializer = CancelSerializer(data=request.data)
+        serializer.is_valid(raise_exception=True)
+        services.cancel_shipment(shipment.pk, request.user, serializer.validated_data["reason"])
+        return Response(AdminShipmentSerializer(admin_shipments().get(pk=shipment.pk)).data)
