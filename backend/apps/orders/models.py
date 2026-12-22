@@ -198,3 +198,39 @@ class OrderItem(models.Model):
 
     def __str__(self):
         return f"{self.quantity} x {self.product_name}"
+
+
+# ====================================================================== Money settlement (Step 8)
+class CashDeposit(models.Model):
+    """Cash a delivery partner handed over to ShopKart. Recorded by Staff or Admin."""
+
+    partner = models.ForeignKey(settings.AUTH_USER_MODEL, on_delete=models.PROTECT, related_name="cash_deposits")
+    amount = models.DecimalField(max_digits=12, decimal_places=2)
+    note = models.CharField(max_length=200, blank=True)
+    recorded_by = models.ForeignKey(settings.AUTH_USER_MODEL, null=True, on_delete=models.SET_NULL, related_name="+")
+    created_at = models.DateTimeField(auto_now_add=True)
+
+    class Meta:
+        ordering = ["-created_at", "-id"]
+        constraints = [models.CheckConstraint(condition=models.Q(amount__gt=0), name="cash_deposit_positive")]
+
+    def __str__(self):
+        return f"{self.amount} from {self.partner_id}"
+
+
+class SellerPayout(models.Model):
+    """Money ShopKart paid to a seller's bank account. Recorded by an Admin, with the bank reference."""
+
+    seller = models.ForeignKey(settings.AUTH_USER_MODEL, on_delete=models.PROTECT, related_name="payouts")
+    amount = models.DecimalField(max_digits=12, decimal_places=2)
+    reference = models.CharField(max_length=50)  # bank transfer reference (UTR)
+    note = models.CharField(max_length=200, blank=True)
+    paid_by = models.ForeignKey(settings.AUTH_USER_MODEL, null=True, on_delete=models.SET_NULL, related_name="+")
+    created_at = models.DateTimeField(auto_now_add=True)
+
+    class Meta:
+        ordering = ["-created_at", "-id"]
+        constraints = [models.CheckConstraint(condition=models.Q(amount__gt=0), name="seller_payout_positive")]
+
+    def __str__(self):
+        return f"{self.amount} to {self.seller_id}"

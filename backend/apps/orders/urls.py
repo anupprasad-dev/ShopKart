@@ -1,5 +1,6 @@
 from django.urls import path
 
+from . import finance_views as fv
 from . import views
 
 urlpatterns = [
@@ -21,6 +22,15 @@ urlpatterns = [
     path("admin/orders/", views.AdminOrderListView.as_view(), name="admin-orders"),
     path("admin/orders/<str:number>/cancel/", views.AdminOrderCancelView.as_view(), name="admin-order-cancel"),
     path("admin/orders/<str:number>/reset-otp/", views.AdminOtpResetView.as_view(), name="admin-order-reset-otp"),
+    # Money: reports, cash from partners, payouts to sellers
+    path("admin/reports/", fv.AdminReportView.as_view(), name="admin-reports"),
+    path("admin/reports/export/", fv.AdminReportExportView.as_view(), name="admin-reports-export"),
+    path("admin/cash/", fv.AdminCashListView.as_view(), name="admin-cash"),
+    path("admin/cash/<int:pk>/deposits/", fv.AdminCashDepositView.as_view(), name="admin-cash-deposits"),
+    path("admin/payouts/", fv.AdminPayoutListView.as_view(), name="admin-payouts"),
+    path("admin/payouts/<int:pk>/", fv.AdminPayoutDetailView.as_view(), name="admin-payout"),
+    path("seller/payouts/", fv.SellerPayoutsView.as_view(), name="seller-payouts"),
+    path("delivery/deposits/", fv.DeliveryDepositsView.as_view(), name="delivery-deposits"),
     # Delivery partner
     path("delivery/available/", views.DeliveryAvailableView.as_view(), name="delivery-available"),
     path("delivery/mine/", views.DeliveryMineListView.as_view(), name="delivery-mine"),

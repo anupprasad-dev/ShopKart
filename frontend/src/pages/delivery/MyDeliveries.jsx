@@ -104,16 +104,17 @@ export default function MyDeliveries() {
       <h1 className="text-2xl font-bold">My Deliveries</h1>
 
       {summary && (
-        <div className="grid gap-3 sm:grid-cols-4">
+        <div className="grid gap-3 sm:grid-cols-5">
           <Stat label={`Holding (max ${summary.max_active})`} value={summary.active} />
           <Stat label="Delivered today" value={summary.today.parcels} />
           <Stat label="Cash collected today" value={formatPrice(summary.today.cash)} />
           <Stat label="Earned today" value={formatPrice(summary.today.fees)} />
+          <Stat label="Cash in your hand" value={formatPrice(summary.cash_in_hand)} />
         </div>
       )}
       {summary && Number(summary.total.cash) > 0 && (
         <p className="text-xs text-gray-500">
-          All time: {summary.total.parcels} parcels, {formatPrice(summary.total.cash)} cash collected, {formatPrice(summary.total.fees)} earned. Hand the collected cash to ShopKart as told by support.
+          All time: {summary.total.parcels} parcels, {formatPrice(summary.total.cash)} cash collected, {formatPrice(summary.total.fees)} earned. Hand the cash in your hand to ShopKart staff. They will record it and your balance goes down.
         </p>
       )}
 

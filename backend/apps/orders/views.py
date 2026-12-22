@@ -11,7 +11,7 @@ from apps.products.models import Product
 from apps.users.exceptions import BadRequest
 from apps.users.permissions import IsCustomer, IsDeliveryPartner, IsSeller, IsStaffRole
 
-from . import services
+from . import finance, services
 from .models import Cart, CartItem, Order, Shipment, ShipmentStatus
 from .order_serializers import (
     AdminShipmentSerializer,
@@ -245,7 +245,10 @@ class SellerEarningsView(APIView):
             return {k: (v or 0) for k, v in row.items()}
 
         S = ShipmentStatus
+        money = finance.seller_money(request.user)
         return Response({
+            "paid": money["paid"],
+            "balance": money["balance"],  # earned and not yet paid out
             "earned": totals(mine.filter(status=S.DELIVERED)),
             "pending": totals(mine.exclude(status__in=[S.DELIVERED, S.CANCELLED])),
             "cancelled": {"orders": mine.filter(status=S.CANCELLED).count()},
@@ -391,4 +394,5 @@ class DeliverySummaryView(APIView):
             "today": agg(today),
             "total": agg(done),
             "max_active": settings.MAX_ACTIVE_DELIVERIES,
+            "cash_in_hand": finance.partner_cash(request.user)["balance"],
         })

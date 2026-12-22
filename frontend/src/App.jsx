@@ -18,8 +18,11 @@ import Available from "./pages/delivery/Available.jsx";
 import MyDeliveries from "./pages/delivery/MyDeliveries.jsx";
 import Categories from "./pages/admin/Categories.jsx";
 import Dashboard from "./pages/admin/Dashboard.jsx";
+import Cash from "./pages/admin/Cash.jsx";
 import AdminOrders from "./pages/admin/Orders.jsx";
+import Payouts from "./pages/admin/Payouts.jsx";
 import ProductReview from "./pages/admin/ProductReview.jsx";
+import Reports from "./pages/admin/Reports.jsx";
 import Users from "./pages/admin/Users.jsx";
 import Earnings from "./pages/seller/Earnings.jsx";
 import ProductForm from "./pages/seller/ProductForm.jsx";
@@ -80,6 +83,9 @@ export default function App() {
         <Route index element={<Dashboard />} />
         <Route path="users" element={<Users />} />
         <Route path="orders" element={<AdminOrders />} />
+        <Route path="cash" element={<Cash />} />
+        <Route path="payouts" element={<Payouts />} />
+        <Route path="reports" element={<Reports />} />
         <Route path="products" element={<ProductReview />} />
         <Route path="categories" element={<Categories />} />
       </Route>

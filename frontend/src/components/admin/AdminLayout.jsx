@@ -6,6 +6,9 @@ const LINKS = [
   { to: "/admin", label: "Dashboard", end: true },
   { to: "/admin/users", label: "Users" },
   { to: "/admin/orders", label: "Orders" },
+  { to: "/admin/cash", label: "Partner Cash" },
+  { to: "/admin/payouts", label: "Seller Payouts" },
+  { to: "/admin/reports", label: "Reports" },
   { to: "/admin/products", label: "Product Review" },
   { to: "/admin/categories", label: "Categories" },
 ];

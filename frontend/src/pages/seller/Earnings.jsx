@@ -2,7 +2,7 @@ import { useEffect, useState } from "react";
 import { Link } from "react-router-dom";
 import api from "../../api/client";
 import { getErrorMessage } from "../../utils/errors";
-import { formatPrice } from "../../utils/format";
+import { formatDate, formatPrice } from "../../utils/format";
 
 function Box({ title, note, rows, tone }) {
   return (
@@ -21,9 +21,11 @@ function Box({ title, note, rows, tone }) {
 
 export default function Earnings() {
   const [data, setData] = useState(null);
+  const [payouts, setPayouts] = useState(null);
   const [error, setError] = useState("");
 
   useEffect(() => {
+    api.get("/seller/payouts/").then((res) => setPayouts(res.data.payouts)).catch(() => {});
     api
       .get("/seller/earnings/")
       .then((res) => setData(res.data))
@@ -41,10 +43,22 @@ export default function Earnings() {
             <Box title="Earned" note="Orders that were delivered, after commission." rows={data.earned} tone="bg-green-50 ring-1 ring-green-200" />
             <Box title="Pending" note="Orders still on their way. You earn this once they are delivered." rows={data.pending} tone="bg-white" />
           </div>
+          <section className="rounded-lg bg-white p-5 shadow-sm">
+            <h2 className="font-bold">Payouts</h2>
+            <p className="text-xs text-gray-500">Earned and not yet paid to your bank account:</p>
+            <p className="text-3xl font-bold">{formatPrice(data.balance)}</p>
+            <p className="mt-1 text-sm text-gray-600">Already paid to you: {formatPrice(data.paid)}</p>
+            {payouts && payouts.length > 0 && (
+              <ul className="mt-3 space-y-1 border-t pt-3 text-sm">
+                {payouts.map((p) => (
+                  <li key={p.id}>{formatDate(p.created_at)} - {formatPrice(p.amount)} · ref {p.reference}</li>
+                ))}
+              </ul>
+            )}
+          </section>
           <p className="text-sm text-gray-600">Cancelled orders: {data.cancelled.orders} (not counted anywhere above).</p>
           <p className="rounded bg-yellow-50 px-3 py-2 text-sm text-yellow-800">
-            Payments are cash on delivery. Payouts to your bank account will be added in a later update.
-            Check that your <Link to="/seller/store" className="font-semibold underline">bank details</Link> are filled in.
+            Payouts are sent to your bank account by ShopKart for delivered orders. Check that your <Link to="/seller/store" className="font-semibold underline">bank details</Link> are filled in.
           </p>
         </>
       )}

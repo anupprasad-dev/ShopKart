@@ -59,6 +59,7 @@ python manage.py runserver
 ```
 
 ### 3. Frontend
+Needs **Node.js 22 LTS** (20.19 or newer also works). Check with `node -v`.
 In a second terminal:
 ```bash
 cd frontend
@@ -92,7 +93,7 @@ Admin accounts can only be created from the server with `createsuperuser`, and n
 5. As Admin or Staff, open **Product Review** and approve the product. It now appears on the home page for everyone.
 6. Create categories first in **Categories** (or run `python manage.py seed_categories`).
 7. **Shopping:** log in as a Customer. Tap the heart on a product to save it (**Wishlist**), open a product and press **Add to cart**, then open **Cart** to change quantities. Save your delivery addresses from **Profile > Manage my delivery addresses**. Then open **Cart > Proceed to checkout**, pick an address and press **Place order** (Cash on Delivery). Track it under **My Orders**.
-8. **Orders as a seller:** open **Orders** in the top bar, then **Confirm order** and **Mark as packed**. **Earnings** shows what you have earned (delivered orders) and what is pending. Staff and Admin see every order under **Orders** in the Admin Panel. Once a delivery partner delivers the parcel, the money moves from "pending" to "earned".
+8. **Orders as a seller:** open **Orders** in the top bar, then **Confirm order** and **Mark as packed**. **Earnings** shows what you have earned (delivered orders) and what is pending. Staff and Admin see every order under **Orders** in the Admin Panel. Once a delivery partner delivers the parcel, the money moves from "pending" to "earned". As Admin, open **Partner Cash** to record cash a partner handed over, **Seller Payouts** to record a bank transfer, and **Reports** for sales numbers.
 9. **Delivery partner:** sign up with role Delivery Partner and get approved by Admin. Open **Find Parcels**, press **Take this parcel** on a packed parcel, then in **My Deliveries**: **I picked it up**, **Start delivery**. The customer now sees a 6 digit code on their order page (it refreshes by itself every 15 seconds). Ask the customer for the code at the door, type it, and press **Confirm delivery and cash received**.
 
 ## API reference
@@ -160,6 +161,19 @@ Admin accounts can only be created from the server with `createsuperuser`, and n
 | GET | /api/delivery/summary/ | Holding, today and all time: parcels, cash collected, fees earned |
 | POST | /api/admin/orders/<number>/reset-otp/ | Staff/Admin: new code and unlock a parcel |
 
+### Money and reports (Step 8)
+| Method | URL | Who | Purpose |
+|---|---|---|---|
+| GET | /api/admin/cash/ | Staff, Admin | Every delivery partner: cash collected, handed over, still in hand |
+| GET/POST | /api/admin/cash/<partner id>/deposits/ | Staff, Admin | History / record cash received `{"amount": 500, "note": ""}`. Cannot exceed what the partner holds |
+| GET | /api/admin/payouts/ | Staff, Admin | Every seller: earned, paid, still to pay, masked bank details |
+| GET | /api/admin/payouts/<seller id>/ | Staff, Admin | Payout history |
+| POST | /api/admin/payouts/<seller id>/ | **Admin only** | `{"amount": 900, "reference": "UTR123"}`. Needs bank details, cannot exceed the balance |
+| GET | /api/admin/reports/?days=30 | Staff, Admin | Daily sales, totals, top sellers and products, money owed (1 to 365 days) |
+| GET | /api/admin/reports/export/?days=30 | **Admin only** | Delivered parcels as a CSV file |
+| GET | /api/seller/payouts/ | Seller | What I have been paid |
+| GET | /api/delivery/deposits/ | Partner | My cash balance and deposits |
+
 ### Store pages (public)
 | Method | URL | Purpose |
 |---|---|---|
@@ -226,6 +240,14 @@ Admin accounts can only be created from the server with `createsuperuser`, and n
 - Nobody can cancel a parcel after pickup. Staff and Admin can cancel up to Packed, even if a partner already took it.
 - Not in this step: handing the collected cash over to ShopKart, partner payouts, failed delivery and returns. These come with the admin reports step.
 
+## Money: cash, payouts and reports
+- **Cash from partners:** a partner collects cash on delivery. `cash in hand = cash collected on delivered parcels - deposits recorded`. When the partner hands cash to ShopKart, Staff or Admin records it under **Partner Cash**. The partner sees their own balance in My Deliveries.
+- **Seller payouts:** `balance = seller amount on delivered parcels - payouts recorded`. ShopKart transfers the money from its own bank, then an **Admin** records it under **Seller Payouts** with the bank reference (UTR). ShopKart does not move money by itself. Staff can view but not record payouts. The seller needs PAN and bank details saved first, and sees their balance and payout history under Earnings.
+- Balances are always calculated from the records (never stored), and recording a deposit or payout locks that person's row, so two people clicking together cannot record more than is owed. The database also rejects zero or negative amounts.
+- **Reports:** daily delivered sales and commission, packages placed, delivered and cancelled, top 5 sellers and products, and how much money is still owed each way. Only delivered parcels count as sales.
+- **CSV export** (Admin only) is protected against spreadsheet formula injection: any cell that starts with `=`, `+`, `-` or `@` gets a leading `'`, so a store named `=HYPERLINK(...)` cannot run in Excel.
+- Not included: refunds and returns (online payments do not exist yet, only COD), tax invoices and GST reports.
+
 ## Seller store and commission
 - A seller must complete the **store profile** (store name, support phone, pickup address) before adding products. Bank details are needed later, for payouts.
 - Customers see "Sold by <store>" on every product and can open the public store page (`/store/<slug>`). Only the store name, about text, logo, city and state are public. Address, phone, PAN, GST and bank details are private.
@@ -245,7 +267,7 @@ Admin accounts can only be created from the server with `createsuperuser`, and n
 cd backend
 python manage.py test --settings=config.settings_test
 ```
-203 tests. They use an in-memory database and local file storage, so no PostgreSQL or Cloudinary is needed.
+224 tests. They use an in-memory database and local file storage, so no PostgreSQL or Cloudinary is needed.
 
 ## Security
 - All secrets live in `.env` (listed in `.gitignore`)
@@ -257,6 +279,7 @@ python manage.py test --settings=config.settings_test
 - Role, approval status, product status and seller cannot be changed by the client
 - A seller can only see and edit their own products and images (others get 404)
 - Orders: checkout is rate limited, runs in one locked transaction, and only trusts the server's prices and stock. Customers see only their own orders, sellers only their own packages (others get 404), and sellers never see phone or street address
+- Money: deposits and payouts lock the row, cannot exceed what is owed, payouts are Admin only, bank numbers stay masked, and the CSV export blocks formula injection
 - Delivery: partners can only act on parcels assigned to them, steps must be in order, a parcel can be taken by only one partner (row lock), and the delivery code is checked with a constant-time compare, rate limited and locked after 5 wrong tries
 - Cart, wishlist and address APIs are customer-only and scoped to the logged in user. Stock and availability are checked on the server, never trusted from the browser. Cart changes lock the cart row so two quick requests cannot push the quantity past the stock
 - PAN and bank account numbers are encrypted at rest (Fernet) with `FIELD_ENCRYPTION_KEY` and returned masked only. Django admin is off, so there is no screen that shows them in full
@@ -291,6 +314,6 @@ After each step: `git add . && git commit -m "Step N: ..." && git push`.
 5. Cart, wishlist, addresses (done)
 6. Orders and checkout (COD), seller orders and earnings (done)
 7. Delivery partner flow and tracking (done)
-8. Admin Panel: users, categories, product review (done). Orders page is done. Delivery and reports pages come later
+8. Admin Panel: users, categories, product review, orders, partner cash, seller payouts and reports (done)
 9. Reviews and ratings
 10. Deployment
