@@ -50,6 +50,7 @@ export default function Navbar() {
             <>
               <Link to="/seller/products" className="hover:underline">My Products</Link>
               <Link to="/seller/orders" className="hover:underline">Orders</Link>
+              <Link to="/seller/reviews" className="hover:underline">Reviews</Link>
               <Link to="/seller/earnings" className="hover:underline">Earnings</Link>
               <Link to="/seller/store" className="hover:underline">My Store</Link>
             </>

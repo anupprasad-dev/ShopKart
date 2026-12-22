@@ -1,5 +1,6 @@
 import { Link } from "react-router-dom";
 import { formatPrice } from "../utils/format";
+import { RatingBadge } from "./Stars";
 import WishlistButton from "./WishlistButton";
 
 export default function ProductCard({ product }) {
@@ -24,6 +25,7 @@ export default function ProductCard({ product }) {
       <div className="p-3">
         <h3 className="line-clamp-2 text-sm font-medium group-hover:text-brand">{product.name}</h3>
         {product.brand && <p className="text-xs text-gray-500">{product.brand}</p>}
+        <div className="mt-1"><RatingBadge average={product.rating_average} count={product.rating_count} /></div>
         <div className="mt-2 flex flex-wrap items-baseline gap-2">
           <span className="font-semibold">{formatPrice(product.price)}</span>
           {product.discount_percent > 0 && (

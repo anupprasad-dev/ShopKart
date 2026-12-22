@@ -1,6 +1,8 @@
-import { useEffect, useState } from "react";
+import { useCallback, useEffect, useState } from "react";
 import { Link, useParams } from "react-router-dom";
 import api from "../api/client";
+import ReviewsSection from "../components/ReviewsSection";
+import { Stars } from "../components/Stars";
 import WishlistButton from "../components/WishlistButton";
 import { useShop } from "../context/ShopContext";
 import { getErrorMessage } from "../utils/errors";
@@ -15,6 +17,12 @@ export default function ProductDetail() {
   const [qty, setQty] = useState(1);
   const [busy, setBusy] = useState(false);
   const [message, setMessage] = useState({ type: "", text: "" });
+
+  // keeps the rating shown near the title in step with the reviews below it
+  const onSummary = useCallback(
+    (s) => setProduct((prev) => (prev ? { ...prev, rating_average: s.average, rating_count: s.count } : prev)),
+    []
+  );
 
   const onAdd = async () => {
     setBusy(true);
@@ -92,6 +100,13 @@ export default function ProductDetail() {
             {product.brand && ` · ${product.brand}`}
           </p>
           <h1 className="mt-1 text-2xl font-bold">{product.name}</h1>
+          {product.rating_count > 0 && (
+            <a href="#reviews" className="mt-1 flex items-center gap-2 text-sm">
+              <Stars value={product.rating_average} />
+              <span className="font-semibold">{Number(product.rating_average).toFixed(1)}</span>
+              <span className="text-gray-500">({product.rating_count} review{product.rating_count > 1 ? "s" : ""})</span>
+            </a>
+          )}
           {product.store && (
             <p className="mt-1 text-sm text-gray-600">
               Sold by{" "}
@@ -158,6 +173,7 @@ export default function ProductDetail() {
           <p className="mt-1 whitespace-pre-line text-sm text-gray-700">{product.description}</p>
         </div>
       </div>
+      <ReviewsSection slug={product.slug} onSummary={onSummary} />
     </div>
   );
 }

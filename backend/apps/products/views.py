@@ -47,7 +47,7 @@ class ProductListView(generics.ListAPIView):
     authentication_classes = []
     filterset_class = ProductFilter
     search_fields = ["name", "brand", "description", "category__name"]
-    ordering_fields = ["price", "created_at"]
+    ordering_fields = ["price", "created_at", "rating_average", "rating_count"]
     ordering = ["-created_at"]
 
     def get_queryset(self):

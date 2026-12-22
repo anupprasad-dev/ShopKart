@@ -80,6 +80,9 @@ class Product(models.Model):
         help_text="Maximum retail price (the original price before discount).",
     )
     stock = models.PositiveIntegerField(default=0)
+    # Kept up to date from the visible reviews (see apps/reviews/services.py)
+    rating_average = models.DecimalField(max_digits=3, decimal_places=2, default=0, editable=False)
+    rating_count = models.PositiveIntegerField(default=0, editable=False)
     # Seller controlled switch (hide/show a product without deleting it)
     is_active = models.BooleanField(default=True)
     # Staff controlled review status

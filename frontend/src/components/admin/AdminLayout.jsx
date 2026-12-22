@@ -10,6 +10,7 @@ const LINKS = [
   { to: "/admin/payouts", label: "Seller Payouts" },
   { to: "/admin/reports", label: "Reports" },
   { to: "/admin/products", label: "Product Review" },
+  { to: "/admin/reviews", label: "Reviews" },
   { to: "/admin/categories", label: "Categories" },
 ];
 

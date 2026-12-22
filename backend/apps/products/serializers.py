@@ -113,7 +113,7 @@ class ProductListSerializer(serializers.ModelSerializer):
     class Meta:
         model = Product
         fields = ("id", "name", "slug", "brand", "price", "mrp", "discount_percent",
-                  "in_stock", "category", "image", "store")
+                  "in_stock", "category", "image", "store", "rating_average", "rating_count")
 
     def get_store(self, obj):
         """Name and slug of the store that sells this product (never the seller's personal details)."""

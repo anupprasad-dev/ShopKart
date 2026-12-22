@@ -155,6 +155,7 @@ export default function Home() {
               <option value="">Newest first</option>
               <option value="price">Price: low to high</option>
               <option value="-price">Price: high to low</option>
+              <option value="-rating_average">Top rated</option>
             </select>
           </label>
         </div>

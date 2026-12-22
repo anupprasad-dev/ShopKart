@@ -8,7 +8,7 @@ Multi-seller e-commerce platform.
 ShopKart/
 ├── backend/    Django, DRF, JWT, PostgreSQL, Cloudinary
 │   ├── config/         settings.py, urls.py
-│   └── apps/           users, products, sellers, orders, delivery
+│   └── apps/           users, products, sellers, orders, delivery, reviews
 └── frontend/   React (Vite) + Tailwind
     └── src/            pages, components, api, context, hooks, utils
 ```
@@ -94,6 +94,7 @@ Admin accounts can only be created from the server with `createsuperuser`, and n
 6. Create categories first in **Categories** (or run `python manage.py seed_categories`).
 7. **Shopping:** log in as a Customer. Tap the heart on a product to save it (**Wishlist**), open a product and press **Add to cart**, then open **Cart** to change quantities. Save your delivery addresses from **Profile > Manage my delivery addresses**. Then open **Cart > Proceed to checkout**, pick an address and press **Place order** (Cash on Delivery). Track it under **My Orders**.
 8. **Orders as a seller:** open **Orders** in the top bar, then **Confirm order** and **Mark as packed**. **Earnings** shows what you have earned (delivered orders) and what is pending. Staff and Admin see every order under **Orders** in the Admin Panel. Once a delivery partner delivers the parcel, the money moves from "pending" to "earned". As Admin, open **Partner Cash** to record cash a partner handed over, **Seller Payouts** to record a bank transfer, and **Reports** for sales numbers.
+10. **Reviews:** as a Customer with a delivered order, open the product and press **Write a review** (or use **Rate and review** on the order page). The seller answers under **Reviews** in the top bar. Staff and Admin moderate under **Reviews** in the Admin Panel.
 9. **Delivery partner:** sign up with role Delivery Partner and get approved by Admin. Open **Find Parcels**, press **Take this parcel** on a packed parcel, then in **My Deliveries**: **I picked it up**, **Start delivery**. The customer now sees a 6 digit code on their order page (it refreshes by itself every 15 seconds). Ask the customer for the code at the door, type it, and press **Confirm delivery and cash received**.
 
 ## API reference
@@ -174,6 +175,21 @@ Admin accounts can only be created from the server with `createsuperuser`, and n
 | GET | /api/seller/payouts/ | Seller | What I have been paid |
 | GET | /api/delivery/deposits/ | Partner | My cash balance and deposits |
 
+### Reviews and ratings (Step 9)
+| Method | URL | Who | Purpose |
+|---|---|---|---|
+| GET | /api/products/<slug>/reviews/?rating=&ordering=&page= | Anyone | Visible reviews plus `summary` (average, count, 1 to 5 star breakdown) |
+| POST | /api/products/<slug>/reviews/ | Customer | `{"rating": 5, "title": "", "comment": ""}`. Only after a delivered order of that product. One per product |
+| GET | /api/products/<slug>/reviews/mine/ | Customer | `can_review` and my review (with the hide reason if hidden) |
+| PATCH/DELETE | /api/reviews/<id>/ | Customer | Edit or delete my own review (others get 404) |
+| GET | /api/seller/reviews/?replied=true\|false&rating= | Seller | Reviews of my own products |
+| POST/DELETE | /api/seller/reviews/<id>/reply/ | Seller | `{"reply": "..."}` answer (also edits) or remove my reply |
+| GET | /api/admin/reviews/?is_visible=&rating=&search= | Staff, Admin | All reviews, including hidden, with customer details |
+| POST | /api/admin/reviews/<id>/hide/ , /unhide/ | Staff, Admin | Hide needs `{"reason": "..."}` |
+| DELETE | /api/admin/reviews/<id>/reply/ | Staff, Admin | Remove a seller reply that breaks the rules |
+
+Product lists also return `rating_average` and `rating_count`, and support `?min_rating=4` and `?ordering=-rating_average`.
+
 ### Store pages (public)
 | Method | URL | Purpose |
 |---|---|---|
@@ -248,6 +264,16 @@ Admin accounts can only be created from the server with `createsuperuser`, and n
 - **CSV export** (Admin only) is protected against spreadsheet formula injection: any cell that starts with `=`, `+`, `-` or `@` gets a leading `'`, so a store named `=HYPERLINK(...)` cannot run in Excel.
 - Not included: refunds and returns (online payments do not exist yet, only COD), tax invoices and GST reports.
 
+## Reviews and ratings
+- **Verified buyers only:** a customer can review a product only after a **delivered** order that contains it (checked on the server). Placed, shipped or cancelled orders do not count. Each customer can write one review per product (the database enforces it), and can edit or delete it later.
+- Rating is 1 to 5 stars. Title (100) and comment (1000) are optional. Text is trimmed and invisible control characters are removed. The pages show text as plain text, so HTML or scripts typed into a review cannot run.
+- **Privacy:** reviews show a name like "Anup P." and never an email. Only Staff and Admin see who wrote a review.
+- **Average rating** is saved on the product and recalculated whenever a review is added, edited, deleted, hidden or shown again, so product lists can show it and sort by it ("Top rated") without extra work. Hidden reviews are not counted.
+- **Seller reply:** the seller of the product can answer each review once (and edit or remove the answer). Everyone sees it under the review. Sellers cannot edit or hide reviews.
+- **Moderation:** Staff and Admin can hide a review with a reason (abuse, spam, personal details) and show it again, and can remove a seller reply. The customer sees why their review was hidden. Editing a hidden review does not make it visible again.
+- Writing, editing, deleting and replying are rate limited (30 per hour per user).
+- Not included: review photos, "helpful" votes, and reporting a review (customers cannot flag reviews yet; Staff find them in the Reviews page).
+
 ## Seller store and commission
 - A seller must complete the **store profile** (store name, support phone, pickup address) before adding products. Bank details are needed later, for payouts.
 - Customers see "Sold by <store>" on every product and can open the public store page (`/store/<slug>`). Only the store name, about text, logo, city and state are public. Address, phone, PAN, GST and bank details are private.
@@ -267,7 +293,7 @@ Admin accounts can only be created from the server with `createsuperuser`, and n
 cd backend
 python manage.py test --settings=config.settings_test
 ```
-224 tests. They use an in-memory database and local file storage, so no PostgreSQL or Cloudinary is needed.
+252 tests. They use an in-memory database and local file storage, so no PostgreSQL or Cloudinary is needed.
 
 ## Security
 - All secrets live in `.env` (listed in `.gitignore`)
@@ -279,6 +305,7 @@ python manage.py test --settings=config.settings_test
 - Role, approval status, product status and seller cannot be changed by the client
 - A seller can only see and edit their own products and images (others get 404)
 - Orders: checkout is rate limited, runs in one locked transaction, and only trusts the server's prices and stock. Customers see only their own orders, sellers only their own packages (others get 404), and sellers never see phone or street address
+- Reviews: only customers with a delivered order can review, one per product (database rule), others' reviews return 404, only Staff/Admin can hide, and the public never sees emails
 - Money: deposits and payouts lock the row, cannot exceed what is owed, payouts are Admin only, bank numbers stay masked, and the CSV export blocks formula injection
 - Delivery: partners can only act on parcels assigned to them, steps must be in order, a parcel can be taken by only one partner (row lock), and the delivery code is checked with a constant-time compare, rate limited and locked after 5 wrong tries
 - Cart, wishlist and address APIs are customer-only and scoped to the logged in user. Stock and availability are checked on the server, never trusted from the browser. Cart changes lock the cart row so two quick requests cannot push the quantity past the stock
@@ -315,5 +342,5 @@ After each step: `git add . && git commit -m "Step N: ..." && git push`.
 6. Orders and checkout (COD), seller orders and earnings (done)
 7. Delivery partner flow and tracking (done)
 8. Admin Panel: users, categories, product review, orders, partner cash, seller payouts and reports (done)
-9. Reviews and ratings
+9. Reviews and ratings (done)
 10. Deployment

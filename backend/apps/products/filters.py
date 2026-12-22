@@ -12,6 +12,7 @@ class ProductFilter(filters.FilterSet):
     brand = filters.CharFilter(field_name="brand", lookup_expr="iexact")
     store = filters.CharFilter(field_name="seller__store__slug")
     in_stock = filters.BooleanFilter(method="filter_in_stock")
+    min_rating = filters.NumberFilter(field_name="rating_average", lookup_expr="gte")
 
     class Meta:
         model = Product

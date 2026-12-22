@@ -47,6 +47,7 @@ INSTALLED_APPS = [
     "apps.sellers",
     "apps.orders",
     "apps.delivery",
+    "apps.reviews",
 ]
 
 MIDDLEWARE = [
@@ -177,6 +178,7 @@ REST_FRAMEWORK = {
         "sensitive": "10/min",  # saving store / bank details (asks for the password)
         "checkout": "10/min",   # placing orders
         "otp": "20/min",        # delivery code entry
+        "review": "30/hour",    # writing, editing or deleting reviews and replies
     },
 }
 

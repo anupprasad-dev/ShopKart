@@ -101,7 +101,7 @@ export default function OrderDetail() {
               </p>
             </div>
           )}
-          <OrderItems items={s.items} linkable />
+          <OrderItems items={s.items} linkable reviewable={s.status === "delivered"} />
           {s.events.length > 0 && (
             <details className="text-sm">
               <summary className="cursor-pointer font-medium text-brand">Tracking history</summary>

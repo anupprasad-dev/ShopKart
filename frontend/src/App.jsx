@@ -23,8 +23,10 @@ import AdminOrders from "./pages/admin/Orders.jsx";
 import Payouts from "./pages/admin/Payouts.jsx";
 import ProductReview from "./pages/admin/ProductReview.jsx";
 import Reports from "./pages/admin/Reports.jsx";
+import AdminReviews from "./pages/admin/Reviews.jsx";
 import Users from "./pages/admin/Users.jsx";
 import Earnings from "./pages/seller/Earnings.jsx";
+import SellerReviews from "./pages/seller/Reviews.jsx";
 import ProductForm from "./pages/seller/ProductForm.jsx";
 import SellerOrders from "./pages/seller/SellerOrders.jsx";
 import SellerProducts from "./pages/seller/SellerProducts.jsx";
@@ -65,6 +67,7 @@ export default function App() {
         <Route path="/seller/products/:id/edit" element={seller(<ProductForm />)} />
         <Route path="/seller/orders" element={seller(<SellerOrders />)} />
         <Route path="/seller/earnings" element={seller(<Earnings />)} />
+        <Route path="/seller/reviews" element={seller(<SellerReviews />)} />
 
         {/* Delivery partner */}
         <Route path="/delivery" element={delivery(<MyDeliveries />)} />
@@ -86,6 +89,7 @@ export default function App() {
         <Route path="cash" element={<Cash />} />
         <Route path="payouts" element={<Payouts />} />
         <Route path="reports" element={<Reports />} />
+        <Route path="reviews" element={<AdminReviews />} />
         <Route path="products" element={<ProductReview />} />
         <Route path="categories" element={<Categories />} />
       </Route>
