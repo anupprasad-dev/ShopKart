@@ -129,6 +129,17 @@ class Shipment(models.Model):
     )
     cancelled_by_role = models.CharField(max_length=20, blank=True)
 
+    # Delivery (Step 7)
+    delivery_partner = models.ForeignKey(
+        settings.AUTH_USER_MODEL, null=True, blank=True, on_delete=models.PROTECT, related_name="deliveries"
+    )
+    assigned_at = models.DateTimeField(null=True, blank=True)
+    out_for_delivery_at = models.DateTimeField(null=True, blank=True)
+    otp_nonce = models.CharField(max_length=32, blank=True, editable=False)  # the delivery code is derived from this
+    otp_attempts = models.PositiveSmallIntegerField(default=0)
+    cash_collected = models.DecimalField(max_digits=12, decimal_places=2, null=True, blank=True)
+    partner_fee = models.DecimalField(max_digits=8, decimal_places=2, default=0)
+
     class Meta:
         ordering = ["id"]
         constraints = [
@@ -140,6 +151,31 @@ class Shipment(models.Model):
 
     def __str__(self):
         return self.number
+
+    @property
+    def cod_amount(self):
+        """
+        Cash the delivery partner collects for this package: its items, plus the order's delivery
+        charge if this is the first package of the order that is still alive (so it is charged once).
+        """
+        first_live = self.order.shipments.exclude(status=ShipmentStatus.CANCELLED).order_by("id").values_list("id", flat=True).first()
+        extra = self.order.delivery_charge if first_live == self.id else Decimal("0.00")
+        return self.subtotal + extra
+
+
+class ShipmentEvent(models.Model):
+    """One line of the tracking history that the customer sees ("Packed", "Out for delivery", ...)."""
+
+    shipment = models.ForeignKey(Shipment, on_delete=models.CASCADE, related_name="events")
+    status = models.CharField(max_length=20)
+    message = models.CharField(max_length=200)
+    created_at = models.DateTimeField(auto_now_add=True)
+
+    class Meta:
+        ordering = ["id"]
+
+    def __str__(self):
+        return f"{self.shipment_id}: {self.message}"
 
 
 class OrderItem(models.Model):

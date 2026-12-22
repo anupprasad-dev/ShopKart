@@ -60,8 +60,9 @@ export default function Dashboard() {
 
           <section>
             <h2 className="mb-2 font-semibold">Orders</h2>
-            <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
+            <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-5">
               <Card highlight label="New (not yet confirmed)" value={stats.orders.to_confirm} to="/admin/orders" />
+              <Card highlight label="Packed, waiting for a delivery partner" value={stats.orders.to_assign} to="/admin/orders?status=packed" />
               <Card label="In progress" value={stats.orders.in_progress} to="/admin/orders" />
               <Card label="Delivered" value={stats.orders.delivered} to="/admin/orders" />
               <Card label="Cancelled" value={stats.orders.cancelled} to="/admin/orders" />

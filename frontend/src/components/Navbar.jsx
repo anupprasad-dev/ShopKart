@@ -54,6 +54,12 @@ export default function Navbar() {
               <Link to="/seller/store" className="hover:underline">My Store</Link>
             </>
           )}
+          {user?.role === "delivery" && (
+            <>
+              <Link to="/delivery" className="hover:underline">My Deliveries</Link>
+              <Link to="/delivery/available" className="hover:underline">Find Parcels</Link>
+            </>
+          )}
           {user?.role === "customer" && (
             <>
               <Link to="/orders" className="hover:underline">My Orders</Link>

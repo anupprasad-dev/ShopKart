@@ -5,7 +5,7 @@ const STEPS = [
   { key: "confirmed", label: "Confirmed", at: "confirmed_at" },
   { key: "packed", label: "Packed", at: "packed_at" },
   { key: "shipped", label: "Shipped", at: "shipped_at" },
-  { key: "out_for_delivery", label: "Out for delivery", at: null },
+  { key: "out_for_delivery", label: "Out for delivery", at: "out_for_delivery_at" },
   { key: "delivered", label: "Delivered", at: "delivered_at" },
 ];
 

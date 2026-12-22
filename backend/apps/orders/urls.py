@@ -20,4 +20,14 @@ urlpatterns = [
     # Staff / Admin
     path("admin/orders/", views.AdminOrderListView.as_view(), name="admin-orders"),
     path("admin/orders/<str:number>/cancel/", views.AdminOrderCancelView.as_view(), name="admin-order-cancel"),
+    path("admin/orders/<str:number>/reset-otp/", views.AdminOtpResetView.as_view(), name="admin-order-reset-otp"),
+    # Delivery partner
+    path("delivery/available/", views.DeliveryAvailableView.as_view(), name="delivery-available"),
+    path("delivery/mine/", views.DeliveryMineListView.as_view(), name="delivery-mine"),
+    path("delivery/summary/", views.DeliverySummaryView.as_view(), name="delivery-summary"),
+    path("delivery/<str:number>/claim/", views.DeliveryActionView.as_view(action="claim")),
+    path("delivery/<str:number>/release/", views.DeliveryActionView.as_view(action="release")),
+    path("delivery/<str:number>/pickup/", views.DeliveryActionView.as_view(action="pickup")),
+    path("delivery/<str:number>/start/", views.DeliveryActionView.as_view(action="start")),
+    path("delivery/<str:number>/deliver/", views.DeliveryActionView.as_view(action="deliver")),
 ]

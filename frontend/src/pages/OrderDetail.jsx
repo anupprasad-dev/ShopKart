@@ -6,7 +6,10 @@ import OrderItems from "../components/OrderItems";
 import StatusBadge from "../components/StatusBadge";
 import StatusTimeline from "../components/StatusTimeline";
 import { getErrorMessage } from "../utils/errors";
-import { formatDate, formatPrice } from "../utils/format";
+import { formatPrice } from "../utils/format";
+
+const REFRESH_MS = 15000;
+const when = (v) => new Date(v).toLocaleString("en-IN", { day: "2-digit", month: "short", hour: "numeric", minute: "2-digit" });
 
 export default function OrderDetail() {
   const { number } = useParams();
@@ -25,6 +28,17 @@ export default function OrderDetail() {
   }, [number]);
 
   useEffect(load, [load]);
+
+  // Live tracking: while the order is still moving, ask the server again every 15 seconds
+  // (only when this tab is visible). It stops by itself once everything is delivered or cancelled.
+  const active = order?.status === "processing";
+  useEffect(() => {
+    if (!active) return undefined;
+    const timer = setInterval(() => {
+      if (!document.hidden) load();
+    }, REFRESH_MS);
+    return () => clearInterval(timer);
+  }, [active, load]);
 
   const cancel = async (shipmentNumber, reason) => {
     const { data } = await api.post(`/orders/shipments/${shipmentNumber}/cancel/`, { reason });
@@ -54,7 +68,7 @@ export default function OrderDetail() {
       <div className="flex flex-wrap items-center justify-between gap-2">
         <div>
           <h1 className="text-2xl font-bold">Order {order.number}</h1>
-          <p className="text-sm text-gray-500">Placed on {formatDate(order.created_at)} &middot; Cash on Delivery</p>
+          <p className="text-sm text-gray-500">Placed {when(order.created_at)} &middot; Cash on Delivery{active ? " · updates automatically" : ""}</p>
         </div>
         <StatusBadge status={order.status} />
       </div>
@@ -77,7 +91,27 @@ export default function OrderDetail() {
             <StatusBadge status={s.status} />
           </div>
           <StatusTimeline shipment={s} />
+          {s.status === "out_for_delivery" && s.delivery_otp && (
+            <div className="rounded-lg border-2 border-green-500 bg-green-50 p-4 text-center">
+              <p className="text-sm font-medium text-green-900">Your delivery code</p>
+              <p className="my-1 text-3xl font-bold tracking-[0.4em] text-green-800">{s.delivery_otp}</p>
+              <p className="text-xs text-green-900">
+                Tell this code to the delivery partner{s.delivery_partner ? ` (${s.delivery_partner.name}${s.delivery_partner.phone ? `, ${s.delivery_partner.phone}` : ""})` : ""} only when you
+                receive the parcel, and pay {formatPrice(s.cod_amount)} in cash.
+              </p>
+            </div>
+          )}
           <OrderItems items={s.items} linkable />
+          {s.events.length > 0 && (
+            <details className="text-sm">
+              <summary className="cursor-pointer font-medium text-brand">Tracking history</summary>
+              <ul className="mt-2 space-y-1 border-l-2 pl-3">
+                {[...s.events].reverse().map((e, i) => (
+                  <li key={i}><span className="font-medium">{e.message}</span> <span className="text-gray-500">- {when(e.created_at)}</span></li>
+                ))}
+              </ul>
+            </details>
+          )}
           <div className="flex flex-wrap items-center justify-between gap-3 border-t pt-3">
             <p className="text-sm">Package total: <span className="font-semibold">{formatPrice(s.subtotal)}</span></p>
             {s.can_cancel && <CancelBox onConfirm={(reason) => cancel(s.number, reason)} />}

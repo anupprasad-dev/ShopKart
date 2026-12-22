@@ -92,7 +92,8 @@ Admin accounts can only be created from the server with `createsuperuser`, and n
 5. As Admin or Staff, open **Product Review** and approve the product. It now appears on the home page for everyone.
 6. Create categories first in **Categories** (or run `python manage.py seed_categories`).
 7. **Shopping:** log in as a Customer. Tap the heart on a product to save it (**Wishlist**), open a product and press **Add to cart**, then open **Cart** to change quantities. Save your delivery addresses from **Profile > Manage my delivery addresses**. Then open **Cart > Proceed to checkout**, pick an address and press **Place order** (Cash on Delivery). Track it under **My Orders**.
-8. **Orders as a seller:** open **Orders** in the top bar, then **Confirm order** and **Mark as packed**. **Earnings** shows what you have earned (delivered orders) and what is pending. Staff and Admin see every order under **Orders** in the Admin Panel. Delivery (shipped, out for delivery, delivered) comes in Step 7, so "earned" stays at zero until then.
+8. **Orders as a seller:** open **Orders** in the top bar, then **Confirm order** and **Mark as packed**. **Earnings** shows what you have earned (delivered orders) and what is pending. Staff and Admin see every order under **Orders** in the Admin Panel. Once a delivery partner delivers the parcel, the money moves from "pending" to "earned".
+9. **Delivery partner:** sign up with role Delivery Partner and get approved by Admin. Open **Find Parcels**, press **Take this parcel** on a packed parcel, then in **My Deliveries**: **I picked it up**, **Start delivery**. The customer now sees a 6 digit code on their order page (it refreshes by itself every 15 seconds). Ask the customer for the code at the door, type it, and press **Confirm delivery and cash received**.
 
 ## API reference
 
@@ -145,6 +146,19 @@ Admin accounts can only be created from the server with `createsuperuser`, and n
 | POST | /api/admin/orders/<number>/cancel/ | Staff, Admin | `{"reason": "required"}`. Also works on Packed |
 
 `<number>` for seller and admin URLs is the **package (shipment) number**, like `SK261220483920-1`.
+
+### Delivery partner (approved delivery partners only)
+| Method | URL | Purpose |
+|---|---|---|
+| GET | /api/delivery/available/?search= | Packed parcels nobody has taken. Only cities and pincodes are shown |
+| POST | /api/delivery/<number>/claim/ | Take a parcel (first come, first served; max `MAX_ACTIVE_DELIVERIES` at once) |
+| POST | /api/delivery/<number>/release/ | Give it back (only before pickup) |
+| POST | /api/delivery/<number>/pickup/ | Packed to Shipped. Customer details unlock now |
+| POST | /api/delivery/<number>/start/ | Shipped to Out for delivery. The customer's code is created |
+| POST | /api/delivery/<number>/deliver/ | `{"otp": "123456"}` Delivered. Records the cash and the partner fee |
+| GET | /api/delivery/mine/?status=active\|delivered\|... | My parcels |
+| GET | /api/delivery/summary/ | Holding, today and all time: parcels, cash collected, fees earned |
+| POST | /api/admin/orders/<number>/reset-otp/ | Staff/Admin: new code and unlock a parcel |
 
 ### Store pages (public)
 | Method | URL | Purpose |
@@ -204,6 +218,14 @@ Admin accounts can only be created from the server with `createsuperuser`, and n
 - Customers with orders cannot be deleted (orders are kept as records).
 - Privacy: a seller never sees the customer's phone, email or street address. Delivery partners will get what they need in Step 7.
 
+## Delivery and tracking
+- Status flow: Placed, Confirmed (seller), Packed (seller), **Shipped** (partner picked up), **Out for delivery**, **Delivered**. Every step is saved as a tracking event, and the customer's order page refreshes itself every 15 seconds while the order is moving.
+- **Delivery code (OTP):** when the partner starts the delivery the customer sees a 6 digit code on their order page. The partner must type it to mark the parcel delivered. The code is calculated from the server's secret key and a random value, so it is never stored in plain form and never appears in any partner, seller or admin response. 5 wrong codes lock the parcel, and Staff/Admin can issue a new code from Admin Panel > Orders.
+- **Privacy:** the partner sees only cities and pincodes until they take the parcel, then the pickup address, and the customer's name, phone and address only between pickup and delivery. The customer sees the partner's first name and phone only while the parcel is out for delivery. Sellers see only the partner's first name.
+- **Cash on delivery:** the partner collects `cod_amount` (the package items plus the order's delivery charge, which is added to one package only, so the customer pays it once). The amount and the partner fee (`DELIVERY_PARTNER_FEE`, 30 by default) are saved on delivery.
+- Nobody can cancel a parcel after pickup. Staff and Admin can cancel up to Packed, even if a partner already took it.
+- Not in this step: handing the collected cash over to ShopKart, partner payouts, failed delivery and returns. These come with the admin reports step.
+
 ## Seller store and commission
 - A seller must complete the **store profile** (store name, support phone, pickup address) before adding products. Bank details are needed later, for payouts.
 - Customers see "Sold by <store>" on every product and can open the public store page (`/store/<slug>`). Only the store name, about text, logo, city and state are public. Address, phone, PAN, GST and bank details are private.
@@ -223,7 +245,7 @@ Admin accounts can only be created from the server with `createsuperuser`, and n
 cd backend
 python manage.py test --settings=config.settings_test
 ```
-174 tests. They use an in-memory database and local file storage, so no PostgreSQL or Cloudinary is needed.
+203 tests. They use an in-memory database and local file storage, so no PostgreSQL or Cloudinary is needed.
 
 ## Security
 - All secrets live in `.env` (listed in `.gitignore`)
@@ -235,6 +257,7 @@ python manage.py test --settings=config.settings_test
 - Role, approval status, product status and seller cannot be changed by the client
 - A seller can only see and edit their own products and images (others get 404)
 - Orders: checkout is rate limited, runs in one locked transaction, and only trusts the server's prices and stock. Customers see only their own orders, sellers only their own packages (others get 404), and sellers never see phone or street address
+- Delivery: partners can only act on parcels assigned to them, steps must be in order, a parcel can be taken by only one partner (row lock), and the delivery code is checked with a constant-time compare, rate limited and locked after 5 wrong tries
 - Cart, wishlist and address APIs are customer-only and scoped to the logged in user. Stock and availability are checked on the server, never trusted from the browser. Cart changes lock the cart row so two quick requests cannot push the quantity past the stock
 - PAN and bank account numbers are encrypted at rest (Fernet) with `FIELD_ENCRYPTION_KEY` and returned masked only. Django admin is off, so there is no screen that shows them in full
 - Seller and Delivery accounts need approval before they can work. Revoking approval takes effect on the very next request
@@ -267,7 +290,7 @@ After each step: `git add . && git commit -m "Step N: ..." && git push`.
 4. Seller store profile, bank details and commission rate (done). Earnings and payouts come with orders
 5. Cart, wishlist, addresses (done)
 6. Orders and checkout (COD), seller orders and earnings (done)
-7. Delivery partner flow and tracking
+7. Delivery partner flow and tracking (done)
 8. Admin Panel: users, categories, product review (done). Orders page is done. Delivery and reports pages come later
 9. Reviews and ratings
 10. Deployment

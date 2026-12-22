@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useState } from "react";
+import { useSearchParams } from "react-router-dom";
 import api from "../../api/client";
 import CancelBox from "../../components/CancelBox";
 import OrderItems from "../../components/OrderItems";
@@ -19,7 +20,8 @@ const FILTERS = [
 ];
 
 export default function Orders() {
-  const [status, setStatus] = useState("");
+  const [params] = useSearchParams();
+  const [status, setStatus] = useState(params.get("status") || "");
   const [search, setSearch] = useState("");
   const [term, setTerm] = useState("");
   const [page, setPage] = useState(1);
@@ -45,6 +47,16 @@ export default function Orders() {
   const cancel = async (number, reason) => {
     await api.post(`/admin/orders/${number}/cancel/`, { reason });
     load();
+  };
+
+  const resetOtp = async (number) => {
+    setError("");
+    try {
+      await api.post(`/admin/orders/${number}/reset-otp/`);
+      load();
+    } catch (err) {
+      setError(getErrorMessage(err));
+    }
   };
 
   const onSearch = (e) => {
@@ -126,6 +138,19 @@ export default function Orders() {
                       <p>Seller gets: {formatPrice(o.seller_amount)}</p>
                     </div>
                   </div>
+                  <p className="text-sm">
+                    <span className="font-semibold">Delivery partner:</span>{" "}
+                    {o.delivery_partner ? `${o.delivery_partner.name} (${o.delivery_partner.email}${o.delivery_partner.phone ? `, ${o.delivery_partner.phone}` : ""})` : "not assigned yet"}
+                    {o.cash_collected !== null && ` · cash collected ${formatPrice(o.cash_collected)}`}
+                  </p>
+                  {o.can_reset_otp && (
+                    <p className="flex flex-wrap items-center gap-3 text-sm">
+                      <span>Wrong delivery codes entered: {o.otp_attempts}</span>
+                      <button onClick={() => resetOtp(o.number)} className="rounded border px-3 py-1 font-medium">
+                        Issue new delivery code and unlock
+                      </button>
+                    </p>
+                  )}
                   {o.can_cancel && <CancelBox reasonRequired label="Cancel this package" onConfirm={(reason) => cancel(o.number, reason)} />}
                 </div>
               )}

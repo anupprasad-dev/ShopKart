@@ -106,6 +106,7 @@ class AdminStatsView(APIView):
             },
             "orders": {
                 "to_confirm": shipments.get(ShipmentStatus.PLACED, 0),
+                "to_assign": Shipment.objects.filter(status=ShipmentStatus.PACKED, delivery_partner__isnull=True).count(),
                 "in_progress": sum(
                     shipments.get(x, 0) for x in (
                         ShipmentStatus.CONFIRMED, ShipmentStatus.PACKED,

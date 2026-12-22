@@ -9,12 +9,14 @@ from rest_framework.views import APIView
 
 from apps.products.models import Product
 from apps.users.exceptions import BadRequest
-from apps.users.permissions import IsCustomer, IsSeller, IsStaffRole
+from apps.users.permissions import IsCustomer, IsDeliveryPartner, IsSeller, IsStaffRole
 
 from . import services
 from .models import Cart, CartItem, Order, Shipment, ShipmentStatus
 from .order_serializers import (
     AdminShipmentSerializer,
+    DeliveryAvailableSerializer,
+    DeliveryMineSerializer,
     OrderSerializer,
     SellerShipmentSerializer,
 )
@@ -128,7 +130,7 @@ class CancelSerializer(serializers.Serializer):
 
 def order_queryset():
     return Order.objects.prefetch_related(
-        "shipments__items__product", "shipments__seller__store"
+        "shipments__items__product", "shipments__seller__store", "shipments__events", "shipments__delivery_partner"
     )
 
 
@@ -179,7 +181,7 @@ class CustomerCancelView(APIView):
 
 # ====================================================================== Orders: seller
 def seller_shipments(user):
-    return Shipment.objects.filter(seller=user).select_related("order").prefetch_related("items")
+    return Shipment.objects.filter(seller=user).select_related("order", "delivery_partner").prefetch_related("items")
 
 
 class SellerOrderListView(generics.ListAPIView):
@@ -252,7 +254,7 @@ class SellerEarningsView(APIView):
 
 # ====================================================================== Orders: staff / admin
 def admin_shipments():
-    return Shipment.objects.select_related("order__customer", "seller__store").prefetch_related("items__product")
+    return Shipment.objects.select_related("order__customer", "seller__store", "delivery_partner").prefetch_related("items__product")
 
 
 class AdminOrderListView(generics.ListAPIView):
@@ -280,3 +282,113 @@ class AdminOrderCancelView(APIView):
         serializer.is_valid(raise_exception=True)
         services.cancel_shipment(shipment.pk, request.user, serializer.validated_data["reason"])
         return Response(AdminShipmentSerializer(admin_shipments().get(pk=shipment.pk)).data)
+
+
+class AdminOtpResetView(APIView):
+    """POST /api/admin/orders/<number>/reset-otp/  gives the customer a fresh delivery code and unlocks the parcel."""
+
+    permission_classes = [IsStaffRole]
+
+    def post(self, request, number):
+        shipment = get_object_or_404(Shipment, number=number)
+        services.reset_delivery_otp(shipment.number)
+        return Response(AdminShipmentSerializer(admin_shipments().get(pk=shipment.pk)).data)
+
+
+# ====================================================================== Delivery partner
+class OtpThrottle(UserRateThrottle):
+    scope = "otp"
+
+
+class DeliveryAvailableView(generics.ListAPIView):
+    """GET /api/delivery/available/?search=<city or pincode>   packed parcels nobody has taken yet"""
+
+    permission_classes = [IsDeliveryPartner]
+    serializer_class = DeliveryAvailableSerializer
+    search_fields = ["order__ship_city", "order__ship_pincode", "seller__store__city"]
+    ordering = ["packed_at", "id"]
+
+    def get_queryset(self):
+        return (
+            Shipment.objects.filter(status=ShipmentStatus.PACKED, delivery_partner__isnull=True)
+            .select_related("order", "seller__store")
+            .prefetch_related("items")
+        )
+
+
+def partner_shipments(user):
+    return (
+        Shipment.objects.filter(delivery_partner=user)
+        .select_related("order", "seller__store")
+        .prefetch_related("items")
+    )
+
+
+class DeliveryMineListView(generics.ListAPIView):
+    """GET /api/delivery/mine/?status=packed|shipped|out_for_delivery|delivered|active"""
+
+    permission_classes = [IsDeliveryPartner]
+    serializer_class = DeliveryMineSerializer
+    ordering = ["-assigned_at", "-id"]
+
+    def get_queryset(self):
+        qs = partner_shipments(self.request.user)
+        wanted = self.request.query_params.get("status", "")
+        if wanted == "active":
+            qs = qs.exclude(status__in=[ShipmentStatus.DELIVERED, ShipmentStatus.CANCELLED])
+        elif wanted:
+            qs = qs.filter(status=wanted)
+        return qs
+
+
+class DeliveryActionView(APIView):
+    """POST /api/delivery/<number>/claim|release|pickup|start|deliver/"""
+
+    permission_classes = [IsDeliveryPartner]
+    action = None
+
+    def get_throttles(self):
+        base = super().get_throttles()
+        return base + [OtpThrottle()] if self.action == "deliver" else base
+
+    def post(self, request, number):
+        user = request.user
+        if self.action == "claim":
+            services.claim_shipment(user, number)
+        elif self.action == "release":
+            services.release_shipment(user, number)
+        elif self.action == "pickup":
+            services.pickup_shipment(user, number)
+        elif self.action == "start":
+            services.start_delivery(user, number)
+        else:
+            otp = str(request.data.get("otp", "")).strip()
+            if not (otp.isdigit() and len(otp) == 6):
+                raise BadRequest("Enter the 6 digit delivery code.")
+            services.complete_delivery(user, number, otp)
+        shipment = get_object_or_404(partner_shipments(user), number=number) if self.action != "release" else None
+        return Response(DeliveryMineSerializer(shipment).data if shipment else {"detail": "Parcel given back."})
+
+
+class DeliverySummaryView(APIView):
+    """GET /api/delivery/summary/   my numbers"""
+
+    permission_classes = [IsDeliveryPartner]
+
+    def get(self, request):
+        from django.utils import timezone
+
+        mine = Shipment.objects.filter(delivery_partner=request.user)
+        done = mine.filter(status=ShipmentStatus.DELIVERED)
+        today = done.filter(delivered_at__date=timezone.localdate())
+
+        def agg(qs):
+            row = qs.aggregate(parcels=Count("id"), cash=Sum("cash_collected"), fees=Sum("partner_fee"))
+            return {k: (v or 0) for k, v in row.items()}
+
+        return Response({
+            "active": mine.exclude(status__in=[ShipmentStatus.DELIVERED, ShipmentStatus.CANCELLED]).count(),
+            "today": agg(today),
+            "total": agg(done),
+            "max_active": settings.MAX_ACTIVE_DELIVERIES,
+        })

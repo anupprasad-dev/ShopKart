@@ -109,7 +109,14 @@ export default function SellerOrders() {
               {o.can_cancel && (
                 <CancelBox reasonRequired onConfirm={(reason) => act(o.number, "cancel", { reason })} />
               )}
-              {o.status === "packed" && <p className="text-sm text-gray-500">Waiting for a delivery partner to pick it up.</p>}
+              {o.status === "packed" && (
+                <p className="text-sm text-gray-500">
+                  {o.delivery_partner ? `${o.delivery_partner} will pick this up soon.` : "Waiting for a delivery partner to take it."}
+                </p>
+              )}
+              {["shipped", "out_for_delivery"].includes(o.status) && o.delivery_partner && (
+                <p className="text-sm text-gray-500">Delivery partner: {o.delivery_partner}</p>
+              )}
             </div>
           </li>
         ))}

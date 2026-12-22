@@ -140,6 +140,11 @@ DELIVERY_CHARGE = config("DELIVERY_CHARGE", default=40, cast=int)            # c
 FREE_DELIVERY_ABOVE = config("FREE_DELIVERY_ABOVE", default=500, cast=int)   # free when subtotal reaches this
 COD_MAX_ORDER_VALUE = config("COD_MAX_ORDER_VALUE", default=50000, cast=int) # cash on delivery limit
 
+# Delivery partners
+MAX_ACTIVE_DELIVERIES = config("MAX_ACTIVE_DELIVERIES", default=10, cast=int)   # parcels one partner can hold at once
+DELIVERY_PARTNER_FEE = config("DELIVERY_PARTNER_FEE", default=30, cast=int)     # rupees paid per delivered parcel
+DELIVERY_OTP_MAX_ATTEMPTS = 5                                                    # wrong codes before the parcel is locked
+
 DEFAULT_AUTO_FIELD = "django.db.models.BigAutoField"
 
 AUTH_USER_MODEL = "users.User"
@@ -171,6 +176,7 @@ REST_FRAMEWORK = {
         "upload": "30/min",  # image uploads
         "sensitive": "10/min",  # saving store / bank details (asks for the password)
         "checkout": "10/min",   # placing orders
+        "otp": "20/min",        # delivery code entry
     },
 }
 

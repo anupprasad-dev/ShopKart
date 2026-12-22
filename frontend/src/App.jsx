@@ -14,6 +14,8 @@ import Profile from "./pages/Profile.jsx";
 import Register from "./pages/Register.jsx";
 import Unauthorized from "./pages/Unauthorized.jsx";
 import Wishlist from "./pages/Wishlist.jsx";
+import Available from "./pages/delivery/Available.jsx";
+import MyDeliveries from "./pages/delivery/MyDeliveries.jsx";
 import Categories from "./pages/admin/Categories.jsx";
 import Dashboard from "./pages/admin/Dashboard.jsx";
 import AdminOrders from "./pages/admin/Orders.jsx";
@@ -27,6 +29,7 @@ import StoreProfile from "./pages/seller/StoreProfile.jsx";
 import StorePage from "./pages/StorePage.jsx";
 
 const customer = (element) => <ProtectedRoute roles={["customer"]}>{element}</ProtectedRoute>;
+const delivery = (element) => <ProtectedRoute roles={["delivery"]}>{element}</ProtectedRoute>;
 const seller = (element) => <ProtectedRoute roles={["seller"]}>{element}</ProtectedRoute>;
 
 export default function App() {
@@ -60,7 +63,9 @@ export default function App() {
         <Route path="/seller/orders" element={seller(<SellerOrders />)} />
         <Route path="/seller/earnings" element={seller(<Earnings />)} />
 
-        {/* Coming in the next steps: delivery partner flow and tracking */}
+        {/* Delivery partner */}
+        <Route path="/delivery" element={delivery(<MyDeliveries />)} />
+        <Route path="/delivery/available" element={delivery(<Available />)} />
       </Route>
 
       {/* Admin Panel (separate sidebar layout). Staff and Admin only. */}

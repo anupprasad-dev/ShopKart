@@ -4,6 +4,8 @@ The business rules of orders. Views only call these functions.
 Everything that changes stock or money runs inside one database transaction, with the
 affected rows locked, so two people buying the last item at the same time cannot both succeed.
 """
+import hashlib
+import hmac
 import secrets
 from collections import defaultdict
 from decimal import Decimal
@@ -20,7 +22,7 @@ from apps.sellers.models import default_commission
 from apps.users.exceptions import BadRequest
 from apps.users.models import Address, Role
 
-from .models import Cart, Order, OrderItem, Shipment, ShipmentStatus
+from .models import Cart, Order, OrderItem, Shipment, ShipmentEvent, ShipmentStatus
 from .pricing import delivery_charge_for
 from .serializers import get_cart, item_issue
 
@@ -30,6 +32,10 @@ S = ShipmentStatus
 # Staff and Admin may also cancel a packed parcel.
 CANCEL_EARLY = (S.PLACED, S.CONFIRMED)
 CANCEL_ANY_TIME = (S.PLACED, S.CONFIRMED, S.PACKED)
+
+
+def log_event(shipment, status, message):
+    ShipmentEvent.objects.create(shipment=shipment, status=status, message=message)
 
 
 def _new_order_number():
@@ -122,6 +128,7 @@ def place_order(user, address_id):
                 commission_amount=commission,
                 seller_amount=seller_amount,
             )
+            log_event(shipment, "placed", "Order placed")
             for line in seller_lines:
                 product = line.product
                 # Safe even without the lock above: the update only succeeds if enough stock is left.
@@ -160,6 +167,7 @@ def advance_shipment(shipment_id, new_status):
         shipment.status = new_status
         setattr(shipment, stamp[new_status], timezone.now())
         shipment.save(update_fields=["status", stamp[new_status]])
+        log_event(shipment, new_status, "Seller confirmed your order" if new_status == S.CONFIRMED else "Packed and ready for pickup")
     return shipment
 
 
@@ -188,4 +196,138 @@ def cancel_shipment(shipment_id, actor, reason=""):
         shipment.cancelled_by = actor
         shipment.cancelled_by_role = actor.role
         shipment.save(update_fields=["status", "cancelled_at", "cancel_reason", "cancelled_by", "cancelled_by_role"])
+        who = {Role.CUSTOMER: "you", Role.SELLER: "the seller"}.get(actor.role, "ShopKart support")
+        log_event(shipment, "cancelled", f"Cancelled by {who}")
+    return shipment
+
+
+# ====================================================================== Delivery (Step 7)
+def delivery_otp(shipment):
+    """
+    The 6 digit code the customer tells the delivery partner at the door.
+    It is calculated from the server's secret key and a random value stored on the package, so
+    nothing guessable is stored, and the partner can never see it in any API.
+    """
+    if not shipment.otp_nonce:
+        return None
+    digest = hmac.new(settings.SECRET_KEY.encode(), f"{shipment.number}:{shipment.otp_nonce}".encode(), hashlib.sha256).hexdigest()
+    return f"{int(digest, 16) % 10 ** 6:06d}"
+
+
+def _own_shipment(partner, number):
+    """Locks one package that belongs to this partner."""
+    shipment = (
+        Shipment.objects.select_for_update(of=("self",)).filter(number=number, delivery_partner=partner).first()
+    )
+    if shipment is None:
+        raise Shipment.DoesNotExist
+    return shipment
+
+
+def claim_shipment(partner, number):
+    """A partner takes a packed parcel. First come, first served."""
+    from apps.users.models import User
+
+    with transaction.atomic():
+        User.objects.select_for_update().get(pk=partner.pk)  # one claim per partner at a time, so the limit is exact
+        active = Shipment.objects.filter(
+            delivery_partner=partner, status__in=[S.PACKED, S.SHIPPED, S.OUT_FOR_DELIVERY]
+        ).count()
+        if active >= settings.MAX_ACTIVE_DELIVERIES:
+            raise BadRequest(f"You already hold {active} parcels. Deliver some before taking more.")
+        shipment = Shipment.objects.select_for_update(of=("self",)).filter(number=number).first()
+        if shipment is None or shipment.status != S.PACKED or shipment.delivery_partner_id:
+            raise BadRequest("This parcel is no longer available.")
+        shipment.delivery_partner = partner
+        shipment.assigned_at = timezone.now()
+        shipment.save(update_fields=["delivery_partner", "assigned_at"])
+        log_event(shipment, "assigned", "Delivery partner assigned")
+    return shipment
+
+
+def release_shipment(partner, number):
+    """Gives a parcel back (only before it is picked up)."""
+    with transaction.atomic():
+        try:
+            shipment = _own_shipment(partner, number)
+        except Shipment.DoesNotExist:
+            raise BadRequest("This parcel is not assigned to you.")
+        if shipment.status != S.PACKED:
+            raise BadRequest("You can only give back a parcel before picking it up.")
+        shipment.delivery_partner = None
+        shipment.assigned_at = None
+        shipment.save(update_fields=["delivery_partner", "assigned_at"])
+        log_event(shipment, "released", "Waiting for a new delivery partner")
+    return shipment
+
+
+def _move(partner, number, from_status, to_status, stamp, message):
+    with transaction.atomic():
+        try:
+            shipment = _own_shipment(partner, number)
+        except Shipment.DoesNotExist:
+            raise BadRequest("This parcel is not assigned to you.")
+        if shipment.status != from_status:
+            raise BadRequest(f"This parcel is {shipment.get_status_display().lower()}, so this step is not possible now.")
+        shipment.status = to_status
+        setattr(shipment, stamp, timezone.now())
+        fields = ["status", stamp]
+        if to_status == S.OUT_FOR_DELIVERY:
+            shipment.otp_nonce = secrets.token_hex(8)
+            shipment.otp_attempts = 0
+            fields += ["otp_nonce", "otp_attempts"]
+        shipment.save(update_fields=fields)
+        log_event(shipment, to_status, message)
+    return shipment
+
+
+def pickup_shipment(partner, number):
+    return _move(partner, number, S.PACKED, S.SHIPPED, "shipped_at", "Picked up from the seller")
+
+
+def start_delivery(partner, number):
+    return _move(partner, number, S.SHIPPED, S.OUT_FOR_DELIVERY, "out_for_delivery_at", "Out for delivery")
+
+
+def complete_delivery(partner, number, otp):
+    """The partner enters the code the customer tells them. Wrong codes are counted and eventually lock the parcel."""
+    wrong = False
+    with transaction.atomic():
+        try:
+            shipment = _own_shipment(partner, number)
+        except Shipment.DoesNotExist:
+            raise BadRequest("This parcel is not assigned to you.")
+        if shipment.status != S.OUT_FOR_DELIVERY:
+            raise BadRequest("This parcel is not out for delivery.")
+        if shipment.otp_attempts >= settings.DELIVERY_OTP_MAX_ATTEMPTS:
+            raise BadRequest("Too many wrong codes. Please contact ShopKart support to unlock this parcel.")
+        if not hmac.compare_digest(str(otp), delivery_otp(shipment)):
+            shipment.otp_attempts += 1
+            shipment.save(update_fields=["otp_attempts"])
+            wrong = True
+        else:
+            shipment.cash_collected = shipment.cod_amount
+            shipment.partner_fee = Decimal(settings.DELIVERY_PARTNER_FEE)
+            shipment.status = S.DELIVERED
+            shipment.delivered_at = timezone.now()
+            shipment.save(update_fields=["cash_collected", "partner_fee", "status", "delivered_at"])
+            log_event(shipment, "delivered", "Delivered")
+    if wrong:  # raised outside the transaction so the attempt count is kept
+        left = settings.DELIVERY_OTP_MAX_ATTEMPTS - shipment.otp_attempts
+        raise BadRequest(f"Wrong code. {left} attempt(s) left." if left else "Too many wrong codes. Please contact ShopKart support to unlock this parcel.")
+    return shipment
+
+
+def reset_delivery_otp(number):
+    """Support gives the customer a fresh code and unlocks the parcel."""
+    with transaction.atomic():
+        shipment = Shipment.objects.select_for_update(of=("self",)).filter(number=number).first()
+        if shipment is None:
+            raise Shipment.DoesNotExist
+        if shipment.status != S.OUT_FOR_DELIVERY:
+            raise BadRequest("Only a parcel that is out for delivery has a delivery code.")
+        shipment.otp_nonce = secrets.token_hex(8)
+        shipment.otp_attempts = 0
+        shipment.save(update_fields=["otp_nonce", "otp_attempts"])
+        log_event(shipment, "otp_reset", "A new delivery code was issued")
     return shipment
